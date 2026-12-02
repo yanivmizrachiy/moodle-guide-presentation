@@ -15,7 +15,7 @@ test('no runtime errors while browsing representative slides', async ({ page }) 
     await page.goto(path);
     await page.waitForLoadState('networkidle');
   }
-  await page.getByRole('button', { name: 'תוכן העניינים' }).click();
+  await page.getByRole('button', { name: 'תוכן העניינים', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'תוכן העניינים' })).toBeVisible();
 
   expect(problems, problems.join('\n')).toEqual([]);

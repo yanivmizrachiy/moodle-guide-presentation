@@ -150,12 +150,64 @@ const GUARDS: { name: string; file: string; break: (source: string) => string; m
     // `:not([data-cover])` spelling — which is exactly how a content slide is
     // written — so it could never fire on the real regression. Prove the rewritten
     // guard bites on the canonical content-slide selector (REQ-PRESENTATION-002).
-    name: 'content slides cannot be clipped shut on the canonical :not([data-cover]) selector',
+    name: 'content sheets cannot be clipped shut on the canonical :not([data-cover]) selector',
     file: 'src/guide-visual-isolation.css',
     break: (source) =>
       source +
       '\n[data-guide-shell="premium-presentation"] article[data-slide-id]:not([data-cover]){overflow:hidden}\n',
-    message: 'Content slides must not be clipped shut',
+    message: 'A sheet must never be clipped shut or scroll inside itself',
+  },
+  {
+    // The booklet's own stylesheet is where a sheet rule actually lives today.
+    name: 'a booklet sheet cannot become a scroll area of its own',
+    file: 'src/guide-booklet.css',
+    break: (source) => source + '\n.gb-sheet {\n  overflow-y: auto;\n}\n',
+    message: 'A sheet must never be clipped shut or scroll inside itself',
+  },
+  {
+    name: 'the cover keeps its first-screen fit rule',
+    file: 'src/guide-visual-isolation.css',
+    break: (source) => source.split('/* REQ-PRESENTATION-001 cover fits one viewport').join('/* cover'),
+    message: 'The cover must keep its first-screen fit rule',
+  },
+  {
+    // Lazy captures without their real size made the document height wander by
+    // tens of thousands of pixels while a deep link was being read.
+    name: 'captures carry their real size so lazy loading never moves the page',
+    file: 'src/components/guide/screenshots.tsx',
+    break: (source) => source.split("from 'virtual:guide-screenshot-sizes'").join("from './sizes'"),
+    message: 'Screenshots must carry their real size',
+  },
+  {
+    name: 'the viewport spec keeps proving a sheet never scrolls inside itself',
+    file: 'tests/e2e/viewport-fit.spec.ts',
+    break: (source) => source.split('a sheet never scrolls inside itself').join('every sheet renders'),
+    message: 'must prove a sheet never scrolls inside itself',
+  },
+  {
+    name: 'the viewport spec keeps proving the document is the one scroll surface',
+    file: 'tests/e2e/viewport-fit.spec.ts',
+    break: (source) => source.split('the document is the one scroll surface').join('the document renders'),
+    message: 'must prove the document is the one scroll surface',
+  },
+  {
+    name: 'the viewport spec keeps the 320px phone',
+    file: 'tests/e2e/viewport-fit.spec.ts',
+    break: (source) => source.split('PHONE_WIDTHS = [320').join('PHONE_WIDTHS = [360'),
+    message: 'must keep the 320px phone case',
+  },
+  {
+    name: 'the content spec reads the canonical deck',
+    file: 'tests/e2e/content.spec.ts',
+    break: (source) => source.split('collectSlideScreenshots').join('collectShots'),
+    message: 'must read the canonical deck through collectSlideScreenshots',
+  },
+  {
+    name: 'fonts stay self-hosted',
+    file: 'index.html',
+    break: (source) =>
+      source.split('</head>').join('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant">\n</head>'),
+    message: 'Fonts must be self-hosted',
   }
 ];
 
@@ -187,6 +239,15 @@ describe('the SSOT audit guards can actually fail', () => {
     const message = 'Exactly one .ps1 must sit at the repo root';
     expect(auditWithFiles({ 'setup.ps1': '# one', 'other.ps1': '# two' })).toContain(message);
     expect(auditWithFiles({ 'setup.ps1': '# one' })).not.toContain(message);
+  });
+
+  it('the sheet clip guard reads the sheet itself, not its descendants', () => {
+    // `.gb-sheet .gb-shot-button { overflow: hidden }` clips a capture's rounded
+    // corners — it says nothing about the sheet. The cover is a sheet too.
+    const message = 'A sheet must never be clipped shut or scroll inside itself';
+    expect(auditWith('src/guide-booklet.css', '.gb-sheet .gb-shot-button{overflow:hidden}')).not.toContain(message);
+    expect(auditWith('src/guide-booklet.css', '.gb-doc > .gb-sheet.gb-cover{overflow:clip}')).toContain(message);
+    expect(auditWith('src/guide-booklet.css', '.gb-sheet + .gb-sheet{overflow-x:scroll}')).toContain(message);
   });
 
   it('the audit reports a missing file instead of crashing on it', () => {
