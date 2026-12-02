@@ -122,6 +122,57 @@ test.describe('navigation', () => {
     await expectAtReadingLine(page, 'open-space-start');
   });
 
+  // With motion on, a jump to a distant sheet fades the page out for a moment
+  // before it moves. A newer move made inside that moment wins: the abandoned
+  // jump may not land afterwards and leave the page on one sheet while the
+  // address and the chapter indicator name another.
+  async function startDistantJump(page: Page) {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('./?slide=open-space-start');
+    await expectAtReadingLine(page, 'open-space-start');
+    await page.getByRole('button', { name: 'תוכן העניינים', exact: true }).click();
+    await page.getByRole('button', { name: 'מצב עריכה', exact: true }).click();
+    return page.getByRole('button', { name: 'מה ניתן לעשות במצב עריכה?' });
+  }
+
+  /** Long enough for an abandoned jump's fade (170 ms) to have fired. */
+  const settleTime = 600;
+
+  test('browser back during a distant jump stays where the reader was', async ({ page }) => {
+    const entry = await startDistantJump(page);
+    await entry.evaluate((button) => {
+      (button as HTMLButtonElement).click();
+      history.back();
+    });
+    await page.waitForTimeout(settleTime);
+
+    const origin = PUBLISHED_GUIDE_SLIDES.find((item) => item.id === 'open-space-start')!;
+    await expect(page).toHaveURL(/slide=open-space-start(&|$)/);
+    await expectAtReadingLine(page, 'open-space-start');
+    await expect(page.locator('.gb-where-title')).toHaveText(origin.title);
+    await expect(page.locator('.gb-doc')).not.toHaveAttribute('data-jumping', 'true');
+    await expect(sheet(page, 'open-space-start')).toBeFocused();
+  });
+
+  test('a next press during a distant jump goes one past the jump', async ({ page }) => {
+    const entry = await startDistantJump(page);
+    await entry.evaluate(async (button) => {
+      (button as HTMLButtonElement).click();
+      // One frame: the contents dialog has closed and the page is live again.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      document.querySelector<HTMLButtonElement>('nav.gb-pager button[aria-label="לשקף הבא"]')!.click();
+    });
+    await page.waitForTimeout(settleTime);
+
+    const index = PUBLISHED_GUIDE_SLIDES.findIndex((item) => item.id === 'edit-mode-dependent');
+    const target = PUBLISHED_GUIDE_SLIDES[index + 1];
+    await expect(page).toHaveURL(new RegExp(`slide=${target.id}(&|$)`));
+    await expectAtReadingLine(page, target.id);
+    await expect(page.locator('.gb-where-title')).toHaveText(target.title);
+    await expect(page.locator('.gb-doc')).not.toHaveAttribute('data-jumping', 'true');
+    await expect(sheet(page, target.id)).toBeFocused();
+  });
+
   // The side rail on wide screens names the chapter being read and the sheet
   // inside it, and it is a direct way to any chapter.
   test('the chapter rail highlights the current chapter and jumps to another', async ({ page }, testInfo) => {

@@ -134,6 +134,12 @@ export default function Guide() {
   // After a jump the sheet jumped to stays current until the reader moves the page
   // (near the end of the guide a sheet cannot scroll all the way to the top).
   const heldRef = useRef<{ index: number; scrollY: number } | null>(null);
+  // Every move supersedes one still under way. Its pending fade, glide end and
+  // focus check this count first, so an abandoned jump can never land after a
+  // newer move (browser Back, or a key pressed while a jump fades).
+  const moveSeqRef = useRef(0);
+  // A distant jump is fading out and has not moved the page yet.
+  const fadingRef = useRef(false);
   const reducedMotionRef = useRef(reducedMotion);
   reducedMotionRef.current = reducedMotion;
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -181,17 +187,30 @@ export default function Guide() {
     (index: number, kind: MoveKind) => {
       const sheet = sheetsRef.current[index];
       if (!sheet) return;
-      const distance = Math.abs(index - currentRef.current);
+      const move = ++moveSeqRef.current;
+      const isLatest = () => move === moveSeqRef.current;
+      // A jump still fading out has not moved the page, so the page is nowhere
+      // near the sheet that jump was heading to: this move goes the far way too.
+      const interruptsFade = fadingRef.current;
+      fadingRef.current = false;
+      const doc = docRef.current;
+      if (doc) delete doc.dataset.jumping;
+      const distance = interruptsFade ? Infinity : Math.abs(index - currentRef.current);
       currentRef.current = index;
       setCurrentIndex(index);
       movingRef.current = true;
 
       const settle = () => {
+        if (!isLatest()) return;
         movingRef.current = false;
         heldRef.current = { index, scrollY: window.scrollY };
         // Next frame: a jump made from inside a dialog lands while the page is
         // still inert, and an inert sheet cannot take focus.
-        if (kind !== 'initial') requestAnimationFrame(() => sheet.focus({ preventScroll: true }));
+        if (kind !== 'initial') {
+          requestAnimationFrame(() => {
+            if (isLatest()) sheet.focus({ preventScroll: true });
+          });
+        }
       };
 
       if (kind !== 'jump' || reducedMotionRef.current) {
@@ -217,9 +236,11 @@ export default function Guide() {
 
       // Far away: a soft fade, an instant move, and a fade back in — no long
       // blur of every sheet in between (the booklet moves the same way).
-      const doc = docRef.current;
       if (doc) doc.dataset.jumping = 'true';
+      fadingRef.current = true;
       window.setTimeout(() => {
+        if (!isLatest()) return;
+        fadingRef.current = false;
         window.scrollTo({ top: targetScrollTop(index), behavior: 'instant' });
         if (doc) delete doc.dataset.jumping;
         settle();
