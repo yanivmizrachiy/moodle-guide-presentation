@@ -16,24 +16,17 @@ export function EditModeDependentGroup({ onSelect }: { onSelect: (slideId: strin
   if (EDIT_MODE_DEPENDENT_ACTIONS.length === 0) return null;
 
   return (
-    <section
-      aria-label={`פעולות שאפשר לבצע ${EDIT_MODE_DEPENDENCY_LABEL}`}
-      className="rounded-3xl border-2 border-blue-300 bg-blue-50/70 p-4 shadow-[0_16px_44px_rgba(30,64,175,0.10)] sm:p-5"
-    >
-      <p className="flex items-center gap-2 text-base font-black text-blue-950 sm:text-lg">
-        <ToggleRight aria-hidden="true" className="h-6 w-6 shrink-0 text-blue-700" />
+    <section aria-label={`פעולות שאפשר לבצע ${EDIT_MODE_DEPENDENCY_LABEL}`} className="gb-dependent">
+      <p className="gb-dependent-head">
+        <ToggleRight aria-hidden="true" />
         {EDIT_MODE_DEPENDENCY_LABEL}
       </p>
-      <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
+      <ul className="gb-link-grid">
         {EDIT_MODE_DEPENDENT_ACTIONS.map((action) => (
           <li key={action.slideId}>
-            <button
-              type="button"
-              onClick={() => onSelect(action.slideId)}
-              className="flex w-full items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-white/90 px-3.5 py-3 text-right text-sm font-black leading-relaxed text-slate-800 shadow-sm transition hover:border-blue-400 hover:bg-blue-50 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300/70 sm:text-base"
-            >
+            <button type="button" onClick={() => onSelect(action.slideId)} className="gb-link-card">
               <span>{action.label}</span>
-              <ChevronLeft aria-hidden="true" className="h-5 w-5 shrink-0 text-blue-600" />
+              <ChevronLeft aria-hidden="true" />
             </button>
           </li>
         ))}

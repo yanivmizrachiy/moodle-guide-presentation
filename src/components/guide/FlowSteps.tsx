@@ -24,18 +24,9 @@ export function NumberedStepRow({
   showNumber?: boolean;
 }) {
   return (
-    <div
-      className={cn(
-        'flex items-start gap-3 rounded-2xl border border-slate-200 bg-white/88 px-3.5 py-3 shadow-sm backdrop-blur',
-        centered && 'justify-center text-center'
-      )}
-    >
-      {showNumber && (
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-700 to-blue-900 text-sm font-black text-white shadow-md">
-          {index + 1}
-        </span>
-      )}
-      <span className="pt-1 text-sm font-black leading-relaxed text-slate-700 sm:text-base">{children}</span>
+    <div className={cn('gb-step', centered && 'gb-step--centered')}>
+      {showNumber && <span className="gb-step-number">{index + 1}</span>}
+      <span className="gb-step-text">{children}</span>
     </div>
   );
 }
@@ -63,16 +54,10 @@ export function FlowSteps({
   numbered?: boolean;
 }) {
   return (
-    <ol className="grid gap-3">
+    <ol className="gb-flow">
       {flow.map((step, index) => (
-        <li key={`${idPrefix}-flow-${index}`} className="grid gap-3">
-          {index > 0 && (
-            <ChevronsDown
-              aria-hidden="true"
-              className="mx-auto h-12 w-12 text-amber-500 drop-shadow-sm"
-              strokeWidth={2.6}
-            />
-          )}
+        <li key={`${idPrefix}-flow-${index}`} className="gb-flow-item">
+          {index > 0 && <ChevronsDown aria-hidden="true" className="gb-flow-arrow" strokeWidth={2.6} />}
           {/* Every step of a flow sits centred under the same down-arrow, so the
               numbered sentences line up with it whether or not the step also
               shows a screenshot below. */}
@@ -90,7 +75,7 @@ export function FlowSteps({
                   // here it turned the phrase into a pill that shattered into two
                   // half-pills as soon as the sentence wrapped on a phone.
                   data-inline-link="true"
-                  className="whitespace-nowrap font-black text-blue-700 underline decoration-2 underline-offset-2 hover:text-blue-900"
+                  className="gb-inline-link"
                 >
                   {step.link.label}
                 </a>

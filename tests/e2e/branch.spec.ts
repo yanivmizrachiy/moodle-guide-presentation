@@ -1,15 +1,21 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 // REQ-GUIDE-004: a genuine two-path split must be visibly split — two lanes
 // on desktop, a connected vertical stack on mobile — never prose alone.
+// Every sheet of the booklet is in the same document, so each check is scoped
+// to the sheet of the slide it is about.
+function branchSheet(page: Page) {
+  return page.locator('article[data-slide-id="open-space-two-paths"]');
+}
+
 test.describe('two-path branch', () => {
   test('both paths and the connector are visible, laid out per viewport', async ({ page }, testInfo) => {
     await page.goto('./?slide=open-space-two-paths');
-    const withPath = page.getByRole('region', { name: 'עם קבוצת לימוד' });
-    const withoutPath = page.getByRole('region', { name: 'ללא קבוצת לימוד' });
+    const withPath = branchSheet(page).getByRole('region', { name: 'עם קבוצת לימוד' });
+    const withoutPath = branchSheet(page).getByRole('region', { name: 'ללא קבוצת לימוד' });
     await expect(withPath).toBeVisible();
     await expect(withoutPath).toBeVisible();
-    await expect(page.getByText('או', { exact: true })).toBeVisible();
+    await expect(branchSheet(page).getByText('או', { exact: true })).toBeVisible();
 
     const a = await withPath.boundingBox();
     const b = await withoutPath.boundingBox();
@@ -29,7 +35,7 @@ test.describe('two-path branch', () => {
 
   test('the with-group path circles only its own card on the shared choice screen', async ({ page }) => {
     await page.goto('./?slide=open-space-two-paths');
-    const withPath = page.getByRole('region', { name: 'עם קבוצת לימוד' });
+    const withPath = branchSheet(page).getByRole('region', { name: 'עם קבוצת לימוד' });
     await expect(withPath.locator('svg title')).toHaveText(['עם קבוצת לימוד']);
   });
 
@@ -39,7 +45,7 @@ test.describe('two-path branch', () => {
   // captures — joined by the canonical down-arrows, with no red circle.
   test('the without-group card continues downward into the real add-students flow', async ({ page }) => {
     await page.goto('./?slide=open-space-two-paths');
-    const withoutPath = page.getByRole('region', { name: 'ללא קבוצת לימוד' });
+    const withoutPath = branchSheet(page).getByRole('region', { name: 'ללא קבוצת לימוד' });
     const step1 = withoutPath.getByText('פתחנו מרחב ללא תלמידים.');
     const sendLink = withoutPath.getByText('המורה שולח לתלמיד את הקישור שהועתק.');
     const enrol = withoutPath.getByText('התלמיד לוחץ על הכפתור „רשום אותי”.');
@@ -56,13 +62,19 @@ test.describe('two-path branch', () => {
     // Multiple canonical down-arrows carry the card downward through its steps.
     expect(await withoutPath.locator('svg.lucide-chevrons-down').count()).toBeGreaterThanOrEqual(2);
 
-    // The real Moodle captures actually load inside the card.
+    // The real Moodle captures actually load inside the card. They load lazily,
+    // as the reader reaches them, so each one is brought into view first.
     const images = withoutPath.locator('img');
     const count = await images.count();
     expect(count).toBeGreaterThan(0);
     for (let index = 0; index < count; index += 1) {
-      const width = await images.nth(index).evaluate((el) => (el as HTMLImageElement).naturalWidth);
-      expect(width, `capture ${index} failed to load`).toBeGreaterThan(0);
+      const image = images.nth(index);
+      await image.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() => image.evaluate((el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth), {
+          message: `capture ${index} failed to load`,
+        })
+        .toBeGreaterThan(0);
     }
 
     // The action of each step is marked red — copying the space address, then

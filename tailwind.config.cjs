@@ -1,7 +1,8 @@
 /** @type {import('tailwindcss').Config} */
+// The booklet's text face (self-hosted in guide-booklet.css), then system fallbacks.
 const hebrewFontStack = [
-  '"Heebo Variable"',
-  'Heebo',
+  '"Assistant Variable"',
+  'Assistant',
   'system-ui',
   '-apple-system',
   '"Segoe UI"',
@@ -14,8 +15,6 @@ module.exports = {
     extend: {
       fontFamily: {
         sans: hebrewFontStack,
-        // Marker family for headings; guide-visual-isolation.css also targets it.
-        display: hebrewFontStack,
       },
       colors: {
         border: 'hsl(var(--border))',
