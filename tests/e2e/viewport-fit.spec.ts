@@ -1,31 +1,216 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PUBLISHED_GUIDE_SLIDES } from '../../src/data/guideDeck';
 
-// REQ-PRESENTATION-001/003: the guide cover is a presentation screen, not a
-// scroll page. These include short browser-content areas that are realistic on
-// laptops after browser chrome/toolbars consume part of the physical screen.
+// The guide is one continuous booklet (owner decision 02.12.2026): every slide
+// is a sheet of a single document that the reader scrolls naturally. This file
+// holds the presentation-viewport invariants of SSOT.md for that model:
+//
+// REQ-PRESENTATION-001  the cover, the first sheet, fills the first screen and
+//                       fits it whole — nothing of it below the fold.
+// REQ-PRESENTATION-002  a content sheet is as tall as what it teaches; the
+//                       document scrolls, a sheet never scrolls inside itself
+//                       and is never clipped shut.
+// REQ-PRESENTATION-003  the document is the one scroll surface: no nested
+//                       scroll areas, no blank gaps, no jumps when captures load.
+// REQ-PRESENTATION-005  the cover carries no navigation controls.
+// REQ-PRESENTATION-006  nothing scrolls sideways at any width from 320px up,
+//                       and every control a thumb reaches is at least 44px.
+
+// Short browser-content areas are realistic on laptops once browser chrome and
+// toolbars take part of the physical screen.
 const LAPTOP_VIEWPORTS = [
   { width: 1280, height: 640 },
   { width: 1280, height: 720 },
   { width: 1366, height: 768 },
   { width: 1280, height: 800 },
   { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
 ];
 
-const CONTENT_VIEWPORTS = [
-  { width: 1280, height: 640 },
-  { width: 1280, height: 720 },
-  { width: 1366, height: 768 },
-  { width: 1280, height: 800 },
-];
+// The widths the owner listed (02.12.2026), split by the project that carries
+// the matching device traits: touch phones, then tablets and desktops.
+const PHONE_WIDTHS = [320, 360, 375, 390, 412];
+const WIDE_WIDTHS = [768, 1024, 1280, 1440, 1920];
 
-async function waitForStableSlide(page: Page) {
+const CONTENT_SHEETS = PUBLISHED_GUIDE_SLIDES.filter((item) => !item.cover);
+
+async function settleFonts(page: Page) {
   await page.evaluate(async () => {
     await document.fonts.ready;
-    const images = Array.from(document.images);
+  });
+}
+
+/** Problems that would make any part of the booklet unreachable at this width. */
+async function sideways(page: Page) {
+  return page.evaluate(() => {
+    const viewportWidth = document.documentElement.clientWidth;
+    const problems: string[] = [];
+    const root = document.scrollingElement ?? document.documentElement;
+    if (root.scrollWidth > viewportWidth + 1) problems.push(`document scrolls sideways ${root.scrollWidth}>${viewportWidth}`);
+
+    for (const sheet of document.querySelectorAll<HTMLElement>('article[data-slide-id]')) {
+      const id = sheet.dataset.slideId;
+      // A sheet that is wider than its own box pushes content off the page.
+      if (sheet.scrollWidth > sheet.clientWidth + 1) problems.push(`${id}: sheet overflows sideways ${sheet.scrollWidth}>${sheet.clientWidth}`);
+      const rect = sheet.getBoundingClientRect();
+      if (rect.left < -1 || rect.right > viewportWidth + 1) problems.push(`${id}: sheet off screen ${Math.round(rect.left)}..${Math.round(rect.right)}`);
+
+      // Text and controls inside the sheet stay on the screen.
+      for (const element of sheet.querySelectorAll<HTMLElement>('h1, h2, h3, h4, p, li, button, a, img, [role="switch"]')) {
+        const box = element.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0) continue;
+        if (box.left < -1 || box.right > viewportWidth + 1) {
+          const label = element.getAttribute('aria-label') ?? element.textContent?.trim().slice(0, 24) ?? element.tagName;
+          problems.push(`${id}: „${label}" off screen ${Math.round(box.left)}..${Math.round(box.right)} of ${viewportWidth}`);
+        }
+      }
+    }
+
+    // The fixed chrome — top bar and pager — never pushes a control off the edge.
+    for (const element of document.querySelectorAll<HTMLElement>('header.gb-topbar button, nav.gb-pager button')) {
+      const box = element.getBoundingClientRect();
+      if (box.width === 0) continue;
+      if (box.left < -1 || box.right > viewportWidth + 1) {
+        problems.push(`control „${element.getAttribute('aria-label') ?? element.textContent?.trim()}" off screen ${Math.round(box.left)}..${Math.round(box.right)}`);
+      }
+    }
+    return problems;
+  });
+}
+
+test('the cover fills the first screen and fits it whole', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Laptop viewport invariant is exercised by the desktop project.');
+
+  for (const viewport of LAPTOP_VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    await page.goto('./');
+    await settleFonts(page);
+
+    const cover = page.locator('article[data-cover="true"]');
+    await expect(cover).toBeVisible();
+    const size = `${viewport.width}x${viewport.height}`;
+
+    // Everything the cover says and offers is on the first screen, whole.
+    await expect(cover.getByRole('heading', { level: 1 }), `${size}: title`).toBeInViewport({ ratio: 1 });
+    await expect(cover.getByRole('button', { name: 'התחל', exact: true }), `${size}: התחל`).toBeInViewport({ ratio: 1 });
+    await expect(cover.getByRole('link'), `${size}: follow link`).toBeInViewport({ ratio: 1 });
+
+    const metrics = await cover.evaluate((element) => {
+      const article = element as HTMLElement;
+      const style = getComputedStyle(article);
+      const rect = article.getBoundingClientRect();
+      return {
+        scrollY: window.scrollY,
+        top: rect.top,
+        bottom: rect.bottom,
+        viewportHeight: window.innerHeight,
+        clientHeight: article.clientHeight,
+        scrollHeight: article.scrollHeight,
+        clientWidth: article.clientWidth,
+        scrollWidth: article.scrollWidth,
+        overflowY: style.overflowY,
+      };
+    });
+
+    expect(metrics.scrollY, `${size}: the guide must open at its cover`).toBe(0);
+    expect(metrics.top, `${size}: cover starts above the screen`).toBeGreaterThanOrEqual(0);
+    expect(metrics.bottom, `${size}: part of the cover is below the first screen`).toBeLessThanOrEqual(metrics.viewportHeight + 1);
+    // The cover never scrolls inside itself and nothing in it is clipped away.
+    expect(metrics.overflowY, `${size}: the cover must not be a scroll area`).toBe('visible');
+    expect(metrics.scrollHeight, `${size}: cover content overflowed vertically`).toBeLessThanOrEqual(metrics.clientHeight + 1);
+    expect(metrics.scrollWidth, `${size}: cover content overflowed horizontally`).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  }
+});
+
+test('a sheet never scrolls inside itself and every sheet renders in deck order', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Laptop viewport invariant is exercised by the desktop project.');
+
+  for (const viewport of [{ width: 1280, height: 640 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('./');
+    await settleFonts(page);
+
+    const order = await page.locator('article[data-slide-id]').evaluateAll((elements) =>
+      elements.map((element) => (element as HTMLElement).dataset.slideId)
+    );
+    expect(order, 'the booklet shows every published slide once, in deck order').toEqual(
+      PUBLISHED_GUIDE_SLIDES.map((item) => item.id)
+    );
+
+    const failures = await page.evaluate((ids) => {
+      const problems: string[] = [];
+      for (const id of ids) {
+        const sheet = document.querySelector<HTMLElement>(`article[data-slide-id="${id}"]`);
+        if (!sheet) {
+          problems.push(`${id}: sheet did not render`);
+          continue;
+        }
+        const style = getComputedStyle(sheet);
+        // REQ-PRESENTATION-002: as tall as what it teaches — never a scroll area
+        // of its own, never clipped shut.
+        if (style.overflowY !== 'visible' || style.overflowX !== 'visible') problems.push(`${id}: overflow ${style.overflowX}/${style.overflowY}`);
+        if (sheet.scrollHeight > sheet.clientHeight + 1) problems.push(`${id}: content taller than its sheet`);
+        if (sheet.getBoundingClientRect().height < 120) problems.push(`${id}: sheet is nearly empty`);
+      }
+      return problems;
+    }, CONTENT_SHEETS.map((item) => item.id));
+
+    expect(failures, `${viewport.width}x${viewport.height}: sheets that violate REQ-PRESENTATION-002`).toEqual([]);
+  }
+});
+
+test('the document is the one scroll surface, without gaps or jumps', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Layout-stability invariant is exercised by the desktop project.');
+  test.setTimeout(120_000);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./?slide=open-space-start');
+  await settleFonts(page);
+
+  const layout = await page.evaluate(() => {
+    const sheets = [...document.querySelectorAll<HTMLElement>('article[data-slide-id]')];
+    const gaps: string[] = [];
+    for (let index = 1; index < sheets.length; index += 1) {
+      const gap = sheets[index].getBoundingClientRect().top - sheets[index - 1].getBoundingClientRect().bottom;
+      if (Math.abs(gap) > 1) gaps.push(`${sheets[index - 1].dataset.slideId} → ${sheets[index].dataset.slideId}: ${Math.round(gap)}px`);
+    }
+
+    // Any element that scrolls on its own inside the page. The chapter rail is
+    // the one exception by design: a fixed navigation column whose list may be
+    // longer than a short screen scrolls by itself and never moves the content.
+    const nested: string[] = [];
+    for (const element of document.querySelectorAll<HTMLElement>('body *')) {
+      if (element.closest('nav.gb-rail')) continue;
+      const style = getComputedStyle(element);
+      const scrollsY = /(auto|scroll)/.test(style.overflowY) && element.scrollHeight > element.clientHeight + 1;
+      const scrollsX = /(auto|scroll)/.test(style.overflowX) && element.scrollWidth > element.clientWidth + 1;
+      if (scrollsY || scrollsX) nested.push(`${element.tagName.toLowerCase()}.${element.className}`);
+    }
+
+    return {
+      gaps,
+      nested,
+      scrollHeight: (document.scrollingElement ?? document.documentElement).scrollHeight,
+      viewportHeight: window.innerHeight,
+    };
+  });
+
+  expect(layout.gaps, 'blank space between consecutive sheets').toEqual([]);
+  expect(layout.nested, 'scroll areas nested inside the page').toEqual([]);
+  expect(layout.scrollHeight, 'the booklet is read by scrolling the document').toBeGreaterThan(layout.viewportHeight * 10);
+
+  // Captures arrive lazily. Each <img> carries its real size, so the page must
+  // not grow or shrink when they load — a reader never loses their place.
+  const before = await page.evaluate(() => ({
+    height: (document.scrollingElement ?? document.documentElement).scrollHeight,
+    top: document.querySelector('article[data-slide-id="open-space-start"]')!.getBoundingClientRect().top,
+  }));
+  await page.evaluate(async () => {
+    const images = [...document.querySelectorAll<HTMLImageElement>('article img')];
+    for (const image of images) image.loading = 'eager';
     await Promise.all(
       images.map((image) =>
-        image.complete
+        image.complete && image.naturalWidth > 0
           ? Promise.resolve()
           : new Promise<void>((resolve) => {
               image.addEventListener('load', () => resolve(), { once: true });
@@ -34,113 +219,38 @@ async function waitForStableSlide(page: Page) {
       )
     );
   });
-}
+  const after = await page.evaluate(() => ({
+    height: (document.scrollingElement ?? document.documentElement).scrollHeight,
+    top: document.querySelector('article[data-slide-id="open-space-start"]')!.getBoundingClientRect().top,
+    distorted: [...document.querySelectorAll<HTMLImageElement>('article img')]
+      .filter((image) => {
+        if (!image.naturalWidth || image.closest('.gb-shot-zoom-inner')) return false;
+        const box = image.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0) return false;
+        return Math.abs(box.width / box.height - image.naturalWidth / image.naturalHeight) > 0.02;
+      })
+      .map((image) => image.currentSrc.split('/').pop()),
+  }));
 
-test('cover stays completely inside one viewport without scrolling', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'Laptop viewport invariant is exercised by the desktop project.');
-
-  for (const viewport of LAPTOP_VIEWPORTS) {
-    await page.setViewportSize(viewport);
-    await page.goto('./');
-    await waitForStableSlide(page);
-
-    const cover = page.locator('article[data-cover="true"]');
-    await expect(cover).toBeVisible();
-    await expect(cover.getByRole('button', { name: 'התחל' })).toBeVisible();
-
-    const metrics = await cover.evaluate((element) => {
-      const article = element as HTMLElement;
-      const content = article.firstElementChild as HTMLElement | null;
-      const style = getComputedStyle(article);
-      const articleRect = article.getBoundingClientRect();
-      const startButton = article.querySelector('button');
-      const startRect = startButton?.getBoundingClientRect();
-
-      return {
-        articleClientHeight: article.clientHeight,
-        articleScrollHeight: article.scrollHeight,
-        articleClientWidth: article.clientWidth,
-        articleScrollWidth: article.scrollWidth,
-        contentClientHeight: content?.clientHeight ?? 0,
-        contentScrollHeight: content?.scrollHeight ?? 0,
-        documentScrollHeight: document.documentElement.scrollHeight,
-        bodyScrollHeight: document.body.scrollHeight,
-        viewportHeight: window.innerHeight,
-        overflowY: style.overflowY,
-        startInsideArticle: Boolean(
-          startRect &&
-            startRect.top >= articleRect.top - 1 &&
-            startRect.bottom <= articleRect.bottom + 1
-        ),
-      };
-    });
-
-    expect(metrics.overflowY, `${viewport.width}x${viewport.height}: cover must not be scrollable`).toBe('hidden');
-    expect(metrics.articleScrollHeight, `${viewport.width}x${viewport.height}: cover content overflowed vertically`).toBeLessThanOrEqual(
-      metrics.articleClientHeight + 1
-    );
-    expect(metrics.articleScrollWidth, `${viewport.width}x${viewport.height}: cover content overflowed horizontally`).toBeLessThanOrEqual(
-      metrics.articleClientWidth + 1
-    );
-    expect(metrics.contentScrollHeight, `${viewport.width}x${viewport.height}: cover inner layout exceeded its screen`).toBeLessThanOrEqual(
-      metrics.contentClientHeight + 1
-    );
-    expect(metrics.documentScrollHeight, `${viewport.width}x${viewport.height}: document became scrollable`).toBeLessThanOrEqual(
-      metrics.viewportHeight + 1
-    );
-    expect(metrics.bodyScrollHeight, `${viewport.width}x${viewport.height}: body became scrollable`).toBeLessThanOrEqual(
-      metrics.viewportHeight + 1
-    );
-    expect(metrics.startInsideArticle, `${viewport.width}x${viewport.height}: start button fell below the cover`).toBe(true);
-  }
+  expect(Math.abs(after.height - before.height), 'the document height changed when the captures loaded').toBeLessThanOrEqual(1);
+  expect(Math.abs(after.top - before.top), 'the sheet being read moved when the captures loaded').toBeLessThanOrEqual(1);
+  expect(after.distorted, 'captures drawn out of their real proportions').toEqual([]);
 });
 
-test('no published slide ever scrolls the page or scrolls sideways', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'Laptop viewport invariant is exercised by the desktop project.');
-  test.setTimeout(480_000);
-
+test('nothing scrolls sideways at any listed width', async ({ page }, testInfo) => {
+  test.setTimeout(240_000);
+  const widths = testInfo.project.name === 'mobile' ? PHONE_WIDTHS : WIDE_WIDTHS;
   const failures: string[] = [];
 
-  for (const viewport of CONTENT_VIEWPORTS) {
-    await page.setViewportSize(viewport);
-
-    for (const slide of PUBLISHED_GUIDE_SLIDES.filter((item) => !item.cover)) {
-      await page.goto(`./?slide=${encodeURIComponent(slide.id)}`);
-      await waitForStableSlide(page);
-
-      const article = page.locator(`article[data-slide-id="${slide.id}"]`);
-      await expect(article, `${slide.id}: slide article did not render`).toBeVisible();
-
-      const metrics = await article.evaluate((element) => {
-        const node = element as HTMLElement;
-        const style = getComputedStyle(node);
-
-        return {
-          clientHeight: node.clientHeight,
-          scrollHeight: node.scrollHeight,
-          clientWidth: node.clientWidth,
-          scrollWidth: node.scrollWidth,
-          overflowY: style.overflowY,
-          documentScrollHeight: document.documentElement.scrollHeight,
-          bodyScrollHeight: document.body.scrollHeight,
-          viewportHeight: window.innerHeight,
-        };
-      });
-
-      // REQ-PRESENTATION-002: a content slide teaches click-after-click with full
-      // screenshots, so on a small screen it is taller than the viewport BY
-      // DESIGN and scrolls inside its own article. What must never happen is the
-      // page itself scrolling, or anything scrolling sideways.
-      const reasons: string[] = [];
-      if (metrics.scrollWidth > metrics.clientWidth + 1) reasons.push(`horizontal ${metrics.scrollWidth}>${metrics.clientWidth}`);
-      if (metrics.documentScrollHeight > metrics.viewportHeight + 1) reasons.push('document scrolls');
-      if (metrics.bodyScrollHeight > metrics.viewportHeight + 1) reasons.push('body scrolls');
-
-      if (reasons.length > 0) failures.push(`${viewport.width}x${viewport.height} ${slide.id}: ${reasons.join(', ')}`);
-    }
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: width < 768 ? 740 : 900 });
+    // A content position: the full top bar and the pager are on screen too.
+    await page.goto('./?slide=edit-mode');
+    await settleFonts(page);
+    for (const problem of await sideways(page)) failures.push(`${width}px ${problem}`);
   }
 
-  expect(failures, 'Slides that violate REQ-PRESENTATION-002').toEqual([]);
+  expect(failures, 'REQ-PRESENTATION-006: content pushed off the side of the screen').toEqual([]);
 });
 
 test('the cover carries no navigation controls', async ({ page }) => {
@@ -148,116 +258,69 @@ test('the cover carries no navigation controls', async ({ page }) => {
   // a „back" with nothing behind it, a contents button beside „התחל" and a slide
   // counter are all noise. Search and the fullscreen control stay.
   await page.goto('./');
-  await expect(page.locator('article[data-cover="true"]')).toBeVisible();
+  await expect(page.locator('article[data-cover="true"]')).toBeInViewport();
 
+  // The chrome around the cover, and the cover itself.
+  const coverScreen = page.locator('header.gb-topbar, nav.gb-pager, nav.gb-rail, article[data-cover="true"]');
   for (const label of ['עמוד הבית', 'תוכן העניינים', 'חזרה שלב אחד אחורה', 'לשקף הקודם', 'לשקף הבא']) {
-    await expect(page.getByRole('button', { name: label }), `the cover must not offer „${label}”`).toHaveCount(0);
+    await expect(coverScreen.getByRole('button', { name: label, exact: true }), `the cover must not offer „${label}”`).toHaveCount(0);
   }
+  // The chapter rail keeps its place but shows nothing while the cover is read.
+  await expect(page.locator('nav.gb-rail .gb-rail-list')).toBeHidden();
 
   // „התחל" opens the table of contents, which is why a contents button beside it
   // would be a second door to the same room.
-  await expect(page.getByRole('button', { name: 'חיפוש במצגת' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'התחל' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'חיפוש במצגת', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'התחל', exact: true })).toBeVisible();
   // The way in and out of fullscreen stays on the cover too (REQ-PRESENTATION-004).
   await expect(page.getByRole('button', { name: /מסך מלא/ })).toBeVisible();
 
+  // Reading on past the cover brings the full navigation in.
+  await page.locator(`article[data-slide-id="${CONTENT_SHEETS[0].id}"]`).evaluate((element) => {
+    const bar = document.querySelector('header.gb-topbar')?.getBoundingClientRect().bottom ?? 0;
+    window.scrollBy(0, element.getBoundingClientRect().top - bar);
+  });
+  await expect(page.getByRole('button', { name: 'תוכן העניינים', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'לשקף הבא', exact: true })).toBeVisible();
+
   // Every other slide keeps the full navigation.
   await page.goto('./?slide=edit-mode');
-  await expect(page.getByRole('button', { name: 'עמוד הבית' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'תוכן העניינים' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'עמוד הבית', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'תוכן העניינים', exact: true })).toBeVisible();
 });
 
 test('every control a thumb reaches is at least 44px on a phone', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'Touch-target invariant is exercised by the mobile project.');
 
-  // REQ-PRESENTATION-006. Checked on a content slide, which carries the full
-  // header and the bottom bar; the cover is a strict subset of these controls.
-  await page.setViewportSize({ width: 375, height: 667 });
-  await page.goto('./?slide=edit-mode');
-  await waitForStableSlide(page);
+  // REQ-PRESENTATION-006. Checked at a content position, which carries the full
+  // top bar and the pager, across every sheet of the booklet. Inline links
+  // inside a sentence stay text by design and are excluded.
+  for (const viewport of [{ width: 375, height: 667 }, { width: 320, height: 640 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('./?slide=edit-mode');
+    await settleFonts(page);
 
-  const tooSmall = await page.evaluate(() => {
-    // Links and role=button count too: a control is whatever a thumb taps.
-    const chrome = [
-      ...document.querySelectorAll('header button, header a, header [role="button"], footer button, footer a, footer [role="button"]'),
-    ];
-    return chrome
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return { label: element.getAttribute('aria-label') ?? element.textContent?.trim() ?? '?', w: Math.round(rect.width), h: Math.round(rect.height) };
-      })
-      .filter((box) => box.w > 0 && (box.w < 44 || box.h < 44));
-  });
-
-  expect(tooSmall, 'controls below the 44px touch target').toEqual([]);
-});
-
-test('every published slide fits a 375px phone without sideways scrolling', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'mobile', 'Phone-width invariant is exercised by the mobile project.');
-  test.setTimeout(480_000);
-
-  // REQ-PRESENTATION-006: iPhone SE width is the narrowest real device the guide
-  // must serve. Vertical scrolling inside the slide is fine; a sideways scrollbar
-  // never is, and neither is content wider than the screen.
-  await page.setViewportSize({ width: 375, height: 667 });
-  const failures: string[] = [];
-
-  for (const slide of PUBLISHED_GUIDE_SLIDES) {
-    await page.goto(`./?slide=${encodeURIComponent(slide.id)}`);
-    await waitForStableSlide(page);
-
-    // Document-level metrics CANNOT see this: the shell is `fixed inset-0
-    // overflow-hidden`, so it pins documentElement.scrollWidth to the viewport
-    // while the slide overflows sideways behind it. An earlier version of this
-    // test checked only those, and passed on a build that pushed the „לשקף הבא"
-    // control 26px off the left edge. Measure the slide and the chrome instead.
-    const overflow = await page.evaluate(() => {
-      const article = document.querySelector('article[data-slide-id], article[data-cover="true"]');
-      const controls = [...document.querySelectorAll('header button, header a, footer button, footer a')];
-      return {
-        rendered: Boolean(article),
-        scrollWidth: article?.scrollWidth ?? 0,
-        clientWidth: article?.clientWidth ?? 0,
-        overflowX: article ? getComputedStyle(article).overflowX : '',
-        viewportWidth: window.innerWidth,
-        offscreen: controls
-          .map((element) => {
-            const rect = element.getBoundingClientRect();
-            return {
-              label: element.getAttribute('aria-label') ?? element.textContent?.trim().slice(0, 16) ?? '?',
-              left: Math.round(rect.left),
-              right: Math.round(rect.right),
-              width: Math.round(rect.width),
-            };
-          })
-          .filter((box) => box.width > 0 && (box.left < -1 || box.right > window.innerWidth + 1)),
-      };
+    const tooSmall = await page.evaluate(() => {
+      const controls = [
+        ...document.querySelectorAll<HTMLElement>(
+          'header.gb-topbar button, nav.gb-pager button, article button, article a[href]:not([data-inline-link]), article [role="switch"]'
+        ),
+      ];
+      return controls
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            label: element.getAttribute('aria-label') ?? element.textContent?.trim().slice(0, 32) ?? '?',
+            sheet: element.closest('article')?.getAttribute('data-slide-id') ?? 'chrome',
+            w: Math.round(rect.width),
+            h: Math.round(rect.height),
+          };
+        })
+        .filter((box) => box.w > 0 && (box.w < 44 || box.h < 44));
     });
 
-    if (!overflow.rendered) {
-      failures.push(`${slide.id}: slide did not render`);
-      continue;
-    }
-    if (overflow.scrollWidth > overflow.clientWidth + 1) {
-      failures.push(`${slide.id}: slide overflows sideways ${overflow.scrollWidth}>${overflow.clientWidth}`);
-    }
-    // Computed overflow-x is checked only for the explicit `scroll` value. CSS forces
-    // the other axis to `auto` when one axis is not `visible`, so every slide that
-    // legitimately scrolls vertically reports overflow-x:auto without any sideways
-    // overflow existing — `auto` is never a failure. No rule in src/ sets overflow-x
-    // today, so this branch is a guard against a future deliberate sideways scrollbar;
-    // scrollWidth vs clientWidth above is what actually detects real overflow.
-    if (overflow.overflowX === 'scroll') {
-      failures.push(`${slide.id}: slide has a real sideways scrollbar`);
-    }
-    for (const control of overflow.offscreen) {
-      failures.push(
-        `${slide.id}: control „${control.label}" is off screen (${control.left}..${control.right} of ${overflow.viewportWidth})`
-      );
-    }
+    expect(tooSmall, `${viewport.width}x${viewport.height}: controls below the 44px touch target`).toEqual([]);
   }
-
-  expect(failures, 'Slides that violate REQ-PRESENTATION-006').toEqual([]);
 });
 
 test('short mobile screens never clip the cover start control', async ({ page }, testInfo) => {
@@ -269,28 +332,20 @@ test('short mobile screens never clip the cover start control', async ({ page },
   ]) {
     await page.setViewportSize(viewport);
     await page.goto('./');
-    await waitForStableSlide(page);
+    await settleFonts(page);
 
     const cover = page.locator('article[data-cover="true"]');
-    const start = cover.getByRole('button', { name: 'התחל' });
-    await expect(start).toBeVisible();
+    const start = cover.getByRole('button', { name: 'התחל', exact: true });
+    // On a phone held sideways the cover may be taller than the screen; the
+    // document then simply continues, and „התחל" is reached by scrolling.
+    await start.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    await expect(start, `${viewport.width}x${viewport.height}: start control must remain reachable`).toBeInViewport({ ratio: 1 });
 
-    const reachable = await cover.evaluate((element) => {
-      const article = element as HTMLElement;
-      const button = article.querySelector('button');
-      if (!(button instanceof HTMLElement)) return false;
-
-      const isInside = () => {
-        const articleRect = article.getBoundingClientRect();
-        const buttonRect = button.getBoundingClientRect();
-        return buttonRect.top >= articleRect.top - 1 && buttonRect.bottom <= articleRect.bottom + 1;
-      };
-
-      if (isInside()) return true;
-      article.scrollTop = article.scrollHeight;
-      return isInside();
+    const inside = await cover.evaluate((element) => {
+      const article = element.getBoundingClientRect();
+      const button = element.querySelector('button.gb-start')?.getBoundingClientRect();
+      return Boolean(button && button.top >= article.top - 1 && button.bottom <= article.bottom + 1);
     });
-
-    expect(reachable, `${viewport.width}x${viewport.height}: start control must remain reachable`).toBe(true);
+    expect(inside, `${viewport.width}x${viewport.height}: start control spilled out of the cover`).toBe(true);
   }
 });

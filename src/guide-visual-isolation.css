@@ -1,11 +1,11 @@
 /* Standalone Moodle Guide visual isolation.
  * Every rule is scoped to [data-guide-shell="premium-presentation"] so the
- * presentation's styling stays contained and cannot reach anything else. */
+ * presentation's styling stays contained and cannot reach anything else. The
+ * booklet layout itself lives in guide-booklet.css; this file keeps the few
+ * canonical, requirement-bearing rules: the cover's single-screen fit, the
+ * soft-glass action style, and the red mark that draws itself. */
 
 [data-guide-shell="premium-presentation"] {
-  --guide-ink: #020617;
-  --guide-gold: #fbbf24;
-  --guide-blue: #1d4ed8;
   --guide-glass-ink: #0f172a;
   --guide-glass-icon: #334155;
   --guide-glass-border: rgba(191, 219, 254, 0.94);
@@ -14,51 +14,25 @@
   text-rendering: optimizeLegibility;
 }
 
-[data-guide-shell="premium-presentation"] h1,
-[data-guide-shell="premium-presentation"] h2,
-[data-guide-shell="premium-presentation"] h3,
-[data-guide-shell="premium-presentation"] p,
-/* Anti-leak reset. It must NOT reach a span that sets its own opacity: the
- * screenshot card's hover sheen is authored as opacity-0 -> group-hover:opacity-100,
- * and this rule outranked it, so a white diagonal wash sat permanently over every
- * capture in the guide — the one thing a teacher is here to read. */
-[data-guide-shell="premium-presentation"] span:not([class*="opacity-"]),
-[data-guide-shell="premium-presentation"] li,
-[data-guide-shell="premium-presentation"] figcaption {
-  opacity: 1;
-}
-
-/* REQ-PRESENTATION-004: with viewport-fit=cover the guide paints edge to edge, so
- * the chrome pads itself back out of the notch, the status bar and the home
- * indicator. On a device with no insets every value is zero and nothing moves. */
-[data-guide-shell="premium-presentation"] {
-  padding-left: env(safe-area-inset-left, 0px);
-  padding-right: env(safe-area-inset-right, 0px);
-}
-
-[data-guide-shell="premium-presentation"] > header {
-  padding-top: env(safe-area-inset-top, 0px);
-}
-
-[data-guide-shell="premium-presentation"] > footer {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+/* REQ-PRESENTATION-001 cover fits one viewport: the cover is the first sheet of
+ * the booklet and on its own fills exactly the first screen below the top bar —
+ * the title, the attribution and „התחל” all in view without scrolling. Nothing
+ * is clipped to get there: the cover is sized to fit, and if a browser window is
+ * too short for it (a phone held sideways) the document simply continues and
+ * every control stays reachable. Content sheets are never clipped shut either:
+ * they are as tall as what they teach, and the reader scrolls the document
+ * (REQ-PRESENTATION-002). */
+[data-guide-shell="premium-presentation"] article[data-cover="true"] {
+  overflow: visible;
+  box-sizing: border-box;
 }
 
 /* REQ-PRESENTATION-006: a control you hit with a thumb is at least 44px square.
- * The header icons are 40px, which is fine under a mouse and too small on a
- * phone, so the floor is raised only where the pointer is coarse — touch devices.
- * The modal close controls live outside the header/footer: the table-of-contents
- * and search dialogs (section[role="dialog"]) and the full-size screenshot lightbox
- * (figure[role="dialog"]) each carry a ghost icon-button close that is otherwise
- * 40px on a phone. Desktop rendering, and therefore the visual baselines, are
- * untouched. */
+ * The booklet chrome is built at 44px already; this floor keeps any control the
+ * guide renders on a touch screen from shrinking below it. */
 @media (pointer: coarse) {
   [data-guide-shell="premium-presentation"] header button,
-  [data-guide-shell="premium-presentation"] header a,
-  [data-guide-shell="premium-presentation"] header [role="button"],
-  [data-guide-shell="premium-presentation"] footer button,
-  [data-guide-shell="premium-presentation"] footer a,
-  [data-guide-shell="premium-presentation"] footer [role="button"],
+  [data-guide-shell="premium-presentation"] nav button,
   [data-guide-shell="premium-presentation"] section[role="dialog"] button,
   [data-guide-shell="premium-presentation"] figure[role="dialog"] button {
     min-height: 44px;
@@ -66,172 +40,13 @@
   }
 }
 
-/* REQ-PRESENTATION-001 cover no-scroll: only the COVER is one screen, so only the
- * cover may be clipped shut. A content slide teaches click-after-click with full
- * screenshots and is taller than the viewport by design; it keeps the
- * `overflow-y-auto` the renderer gives it (REQ-PRESENTATION-002). Clipping those
- * too — which this rule used to do — put text and controls permanently out of
- * reach on every desktop width. */
-@media (min-width: 1024px) {
-  [data-guide-shell="premium-presentation"] article[data-cover="true"] {
-    overflow: hidden !important;
-    overscroll-behavior: none;
-    scrollbar-width: none;
-  }
-
-  [data-guide-shell="premium-presentation"] article[data-cover="true"]::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-/* Short laptop browser-content areas need the full stage rather than the
- * normal 16:9 card. This is deliberately limited to short viewports: the
- * standard 1280x800 visual-regression geometry remains unchanged. */
-@media (min-width: 1024px) and (max-height: 780px) {
-  [data-guide-shell="premium-presentation"] article[data-slide-id] {
-    width: min(96vw, 1660px) !important;
-    height: 100% !important;
-    max-height: 100% !important;
-    aspect-ratio: auto !important;
-  }
-
-  [data-guide-shell="premium-presentation"] article[data-slide-id] > div {
-    height: 100%;
-    min-height: 0 !important;
-  }
-}
-
-/* Laptop-height compaction keeps owner-approved content visible without turning
- * the presentation into a scroll surface or shrinking typography to tiny sizes. */
-@media (min-width: 641px) and (max-height: 780px) {
-  [data-guide-shell="premium-presentation"] article[data-cover="true"] > div > div[class*="border-amber-300"] {
-    padding-top: 0.65rem !important;
-    padding-bottom: 0.65rem !important;
-  }
-
-  [data-guide-shell="premium-presentation"] article[data-cover="true"] > div > div:last-child {
-    padding-top: 0.75rem !important;
-    padding-bottom: 0.75rem !important;
-  }
-
-  [data-guide-shell="premium-presentation"] article[data-cover="true"] img[alt^="יחידת מתמטיקה"] {
-    width: clamp(4.75rem, 12dvh, 6.5rem) !important;
-    height: clamp(4.75rem, 12dvh, 6.5rem) !important;
-  }
-
-  [data-guide-shell="premium-presentation"] article[data-cover="true"] h1.font-display {
-    font-size: clamp(2rem, 6dvh, 3.5rem) !important;
-    line-height: 1.02 !important;
-  }
-
-  /* Latent on purpose: the cover carries no summary today, so this matches
-   * nothing. It is the cover half of the pair below and keeps the cover inside
-   * one viewport (REQ-PRESENTATION-001) if a summary is ever added. */
-  [data-guide-shell="premium-presentation"] article[data-cover="true"] h1.font-display + p {
-    margin-top: 0.5rem !important;
-    font-size: clamp(0.9rem, 2.2dvh, 1.1rem) !important;
-    line-height: 1.35 !important;
-  }
-
-  [data-guide-shell="premium-presentation"] article[data-cover="true"] a[target="_blank"] {
-    margin-top: 0.55rem !important;
-    padding-top: 0.45rem !important;
-    padding-bottom: 0.45rem !important;
-  }
-
-  [data-guide-shell="premium-presentation"] article[data-cover="true"] button {
-    height: 3.25rem !important;
-    min-height: 3.25rem !important;
-    padding-inline: 2rem !important;
-    font-size: 1.05rem !important;
-  }
-
-  [data-guide-shell="premium-presentation"] article[data-slide-id]:not([data-cover]) > div {
-    padding: clamp(0.75rem, 2dvh, 1.15rem) !important;
-  }
-
-  [data-guide-shell="premium-presentation"] article[data-slide-id]:not([data-cover]) > div > div.relative.z-10 {
-    gap: 0.8rem !important;
-  }
-
-  [data-guide-shell="premium-presentation"] article[data-slide-id]:not([data-cover]) h1.font-display {
-    font-size: clamp(1.85rem, 5dvh, 3.15rem) !important;
-    line-height: 1.02 !important;
-  }
-
-  [data-guide-shell="premium-presentation"] article[data-slide-id]:not([data-cover]) h1.font-display + p {
-    margin-top: 0.45rem !important;
-    font-size: clamp(0.9rem, 2.1dvh, 1.05rem) !important;
-    line-height: 1.35 !important;
-  }
-
-  [data-guide-shell="premium-presentation"] article[data-slide-id]:not([data-cover]) header + div {
-    margin-top: 0.7rem !important;
-    gap: 0.6rem !important;
-  }
-
-  [data-guide-shell="premium-presentation"] article[data-slide-id]:not([data-cover]) ol[class*="gap-3"],
-  [data-guide-shell="premium-presentation"] article[data-slide-id]:not([data-cover]) li[class*="gap-3"] {
-    gap: 0.55rem !important;
-  }
-
-  [data-guide-shell="premium-presentation"] article[data-slide-id]:not([data-cover]) svg[class*="h-12"][class*="w-12"] {
-    width: 2rem !important;
-    height: 2rem !important;
-  }
-
-  [data-guide-shell="premium-presentation"] article[data-slide-id]:not([data-cover]) li > div[class*="rounded-2xl"][class*="border-slate-200"],
-  [data-guide-shell="premium-presentation"] article[data-slide-id]:not([data-cover]) section > div[class*="rounded-2xl"][class*="border-slate-200"] {
-    padding-top: 0.55rem !important;
-    padding-bottom: 0.55rem !important;
-  }
-}
-
-/* Content slides sit on a light background, so pin the heading to ink. The cover
- * slide has a dark gradient and its heading is intentionally white — exclude it,
- * or the title turns near-black on near-black and disappears. */
-[data-guide-shell="premium-presentation"] article:not([data-cover]) h1.font-display {
-  color: var(--guide-ink) !important;
-  text-shadow: none !important;
-}
-
-[data-guide-shell="premium-presentation"] > header button,
-[data-guide-shell="premium-presentation"] > footer button {
-  color: #ffffff !important;
-}
-
-/* The amber controls declare text-slate-950 in the component, but the white-text
- * rule above covers header AND footer while this exception named only the footer
- * — so the identical back arrow rendered white on amber at 1.67:1 while its twin
- * in the bottom bar sat at 12.08:1. Both are covered now. */
-[data-guide-shell="premium-presentation"] > header button[class*="bg-amber-400"],
-[data-guide-shell="premium-presentation"] > footer button[class*="bg-amber-400"] {
-  background-color: var(--guide-gold) !important;
-  color: var(--guide-ink) !important;
-}
-
-[data-guide-shell="premium-presentation"] section[class*="bg-white"] h2,
-[data-guide-shell="premium-presentation"] section[class*="bg-white"] h3 {
-  color: var(--guide-ink) !important;
-}
-
-[data-guide-shell="premium-presentation"] section[class*="bg-white"] input {
-  background: #f8fafc !important;
-  color: #0f172a !important;
-  caret-color: var(--guide-blue) !important;
-}
-
-[data-guide-shell="premium-presentation"] section[class*="bg-white"] input::placeholder {
-  color: #64748b !important;
-  opacity: 1 !important;
-}
-
 /* Canonical owner-approved action style: compact soft glassmorphism.
- * External CTAs on light content slides and their related copy-link action use
- * the same visual language. The old solid dark CTA is intentionally overridden.
- * Presentation chrome (cover/header/footer/navigation) stays separate. */
+ * External CTAs on content sheets, their related copy-link action, and the
+ * owner's follow link on the cover and in the contents use the same visual
+ * language. */
 [data-guide-shell="premium-presentation"] article:not([data-cover]) a[target="_blank"]:not([data-inline-link]),
-[data-guide-shell="premium-presentation"] article:not([data-cover]) button[aria-label="העתקת הקישור"] {
+[data-guide-shell="premium-presentation"] article:not([data-cover]) button[aria-label="העתקת הקישור"],
+[data-guide-shell="premium-presentation"] a.gb-follow {
   min-height: 48px !important;
   gap: 0.55rem !important;
   padding-inline: 1.35rem !important;
@@ -257,7 +72,8 @@
 }
 
 [data-guide-shell="premium-presentation"] article:not([data-cover]) a[target="_blank"]:not([data-inline-link]) svg,
-[data-guide-shell="premium-presentation"] article:not([data-cover]) button[aria-label="העתקת הקישור"] svg {
+[data-guide-shell="premium-presentation"] article:not([data-cover]) button[aria-label="העתקת הקישור"] svg,
+[data-guide-shell="premium-presentation"] a.gb-follow svg {
   width: 1rem !important;
   height: 1rem !important;
   color: var(--guide-glass-icon) !important;
@@ -265,7 +81,8 @@
 }
 
 [data-guide-shell="premium-presentation"] article:not([data-cover]) a[target="_blank"]:not([data-inline-link]):hover,
-[data-guide-shell="premium-presentation"] article:not([data-cover]) button[aria-label="העתקת הקישור"]:hover {
+[data-guide-shell="premium-presentation"] article:not([data-cover]) button[aria-label="העתקת הקישור"]:hover,
+[data-guide-shell="premium-presentation"] a.gb-follow:hover {
   border-color: rgba(147, 197, 253, 1) !important;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.99), rgba(232, 241, 255, 0.92)) !important;
@@ -278,38 +95,10 @@
 }
 
 [data-guide-shell="premium-presentation"] article:not([data-cover]) a[target="_blank"]:not([data-inline-link]):focus-visible,
-[data-guide-shell="premium-presentation"] article:not([data-cover]) button[aria-label="העתקת הקישור"]:focus-visible {
+[data-guide-shell="premium-presentation"] article:not([data-cover]) button[aria-label="העתקת הקישור"]:focus-visible,
+[data-guide-shell="premium-presentation"] a.gb-follow:focus-visible {
   outline: 3px solid rgba(59, 130, 246, 0.26) !important;
   outline-offset: 3px !important;
-}
-
-/* Screenshot cards are deliberately 3D without WebGL. The outer stage owns
- * perspective, the button owns rotation, and the clipped inner surface sits
- * forward in Z-space. This keeps the screenshots crisp and GPU-friendly. */
-[data-guide-shell="premium-presentation"] .guide-shot-stage {
-  perspective: 1600px;
-  perspective-origin: 50% 42%;
-}
-
-/* No will-change here: a permanently promoted layer is rasterized once and
- * re-scaled by the perspective, softening the screenshot inside. */
-[data-guide-shell="premium-presentation"] .guide-shot-card {
-  transform-style: preserve-3d;
-  backface-visibility: hidden;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-}
-
-[data-guide-shell="premium-presentation"] .guide-shot-surface {
-  backface-visibility: hidden;
-  transform-style: flat;
-  isolation: isolate;
-}
-
-[data-guide-shell="premium-presentation"] .guide-shot-card img {
-  image-rendering: auto;
-  user-select: none;
-  -webkit-user-drag: none;
 }
 
 [data-guide-shell="premium-presentation"] button,
@@ -318,26 +107,12 @@
 }
 
 @media (max-width: 640px) {
-  [data-guide-shell="premium-presentation"] article h1.font-display {
-    font-size: clamp(1.9rem, 8.5vw, 3rem) !important;
-    line-height: 1.04 !important;
-  }
-
   [data-guide-shell="premium-presentation"] article:not([data-cover]) a[target="_blank"]:not([data-inline-link]),
-  [data-guide-shell="premium-presentation"] article:not([data-cover]) button[aria-label="העתקת הקישור"] {
+  [data-guide-shell="premium-presentation"] article:not([data-cover]) button[aria-label="העתקת הקישור"],
+  [data-guide-shell="premium-presentation"] a.gb-follow {
     min-height: 44px !important;
     padding-inline: 1.1rem !important;
     font-size: 0.9rem !important;
-  }
-
-  [data-guide-shell="premium-presentation"] .guide-shot-stage {
-    perspective: 1100px;
-  }
-}
-
-@media (max-height: 560px) and (min-width: 641px) {
-  [data-guide-shell="premium-presentation"] article h1.font-display {
-    font-size: clamp(1.9rem, 4.5vw, 3.1rem) !important;
   }
 }
 
@@ -352,11 +127,18 @@
   }
 }
 
-/* The red mark draws itself when a slide appears, so it reads as something being
- * pointed out right now rather than a stamp that was always there. The outline is
- * normalised with pathLength=100, so one keyframe covers every shape the hotspot
- * box stretches the ellipse into. The arrow follows the circle, and its head fades
- * in only once the shaft has arrived — circle first, then the pointer.
+/* The red mark draws itself when its capture comes into view, so it reads as
+ * something being pointed out right now rather than a stamp that was always
+ * there. The outline is normalised with pathLength=100, so one keyframe covers
+ * every shape the hotspot box stretches the ellipse into. The arrow follows the
+ * circle, and its head fades in only once the shaft has arrived — circle first,
+ * then the pointer.
+ *
+ * In the long booklet the marks wait for the reader: once the page has set
+ * data-mark-reveal (only where IntersectionObserver works and motion is
+ * welcome), a mark stays paused until its capture's frame is marked seen. With
+ * no observer the attribute is never set and every mark simply draws at once —
+ * a mark can be late, never missing.
  *
  * At rest every mark is fully drawn: the animation fills forwards, and Playwright
  * captures with animations disabled, which jumps straight to that end state. */
@@ -383,8 +165,23 @@
   animation: guide-mark-head-in 0.18s ease-out 0.88s both;
 }
 
+[data-guide-shell="premium-presentation"] [data-mark-reveal="on"] :is(.gb-shot-frame, .gb-shot-zoom-frame):not([data-seen="true"]) :is(.guide-mark-draw, .guide-mark-head) {
+  animation-play-state: paused;
+}
+
 /* A teacher who asked for less motion gets the finished mark immediately. */
 @media (prefers-reduced-motion: reduce) {
+  [data-guide-shell="premium-presentation"] .guide-mark-draw,
+  [data-guide-shell="premium-presentation"] .guide-mark-draw--arrow,
+  [data-guide-shell="premium-presentation"] .guide-mark-head {
+    animation: none;
+    stroke-dasharray: none;
+    opacity: 1;
+  }
+}
+
+/* On paper every mark is drawn. */
+@media print {
   [data-guide-shell="premium-presentation"] .guide-mark-draw,
   [data-guide-shell="premium-presentation"] .guide-mark-draw--arrow,
   [data-guide-shell="premium-presentation"] .guide-mark-head {

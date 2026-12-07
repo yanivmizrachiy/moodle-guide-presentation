@@ -41,7 +41,7 @@ test.describe('visual regression', () => {
 
   test('toc', async ({ page }) => {
     await page.goto('./?slide=open-space-start');
-    await page.getByRole('button', { name: 'תוכן העניינים' }).click();
+    await page.getByRole('button', { name: 'תוכן העניינים', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'תוכן העניינים' })).toBeVisible();
     await expect(page).toHaveScreenshot('toc.png', { animations: 'disabled' });
   });

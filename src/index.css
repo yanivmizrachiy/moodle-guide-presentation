@@ -1,5 +1,3 @@
-@import '@fontsource-variable/heebo';
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -8,8 +6,8 @@
    Token values are bare HSL channels because tailwind.config.cjs wraps each in
    hsl(). Raw hex stays where these tokens cannot reach: the SVG hotspot mark
    (screenshots.tsx), the error-boundary fallback (main.tsx, which must not
-   depend on the styling pipeline), the presentation-chrome gradient (Guide.tsx)
-   and the scoped --guide-* variables in guide-visual-isolation.css.
+   depend on the styling pipeline), the booklet tokens in guide-booklet.css and
+   the scoped --guide-* variables in guide-visual-isolation.css.
    Only tokens that the presentation actually uses live here. */
 
 @layer base {

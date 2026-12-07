@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { m, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react';
+import { useState, type CSSProperties } from 'react';
 import { Expand } from 'lucide-react';
+import screenshotSizes from 'virtual:guide-screenshot-sizes';
 import type { GuideScreenshot, GuideSlide } from '@/data/guideDeck';
 import { getVisibleGuideHotspots } from '@/data/hotspotPolicy';
 
@@ -25,6 +25,18 @@ export function imageUrl(src: string) {
 function screenshotSources(src: string) {
   const webp = src.replace(/\.[^.]+$/, '.webp');
   return { avif: imageUrl(src), webp: imageUrl(webp) };
+}
+
+/**
+ * The capture's real pixel size, read from the file at build time. The guide is
+ * one long document whose captures load lazily; a size on every <img> lets the
+ * browser reserve the exact space before the image arrives, so nothing above the
+ * reader grows and a deep link stays where it landed.
+ */
+function intrinsicSize(src: string): { width?: number; height?: number } {
+  const name = src.replace(/\.[^.]+$/, '.webp').split('/').pop() ?? '';
+  const size = screenshotSizes[name];
+  return size ? { width: size[0], height: size[1] } : {};
 }
 
 /**
@@ -194,11 +206,7 @@ export function LightboxImage({
   const [failed, setFailed] = useState(false);
 
   if (failed) {
-    return (
-      <span className="flex aspect-video w-full max-w-[900px] items-center justify-center rounded-xl bg-slate-200 px-6 text-center text-sm font-black text-slate-600">
-        {SHOT_FAILED_TEXT}
-      </span>
-    );
+    return <span className="gb-shot-failed gb-shot-failed--lightbox">{SHOT_FAILED_TEXT}</span>;
   }
 
   return (
@@ -208,8 +216,10 @@ export function LightboxImage({
         <img
           src={screenshotSources(src).webp}
           alt={caption}
+          {...intrinsicSize(src)}
+          decoding="async"
           onError={() => setFailed(true)}
-          className="block max-h-[80dvh] max-w-full rounded-xl bg-white object-contain shadow-lg"
+          className="gb-lightbox-img"
         />
       </picture>
       <HotspotLayer src={src} only={hotspotIds} />
@@ -227,29 +237,48 @@ export function ScreenshotCard({
   screenshot: GuideScreenshot;
   slideTitle: string;
   onOpen: (state: LightboxState) => void;
-  /** In a flow the step text already labels the screen; skip the caption bar. */
+  /** In a flow the step text already labels the screen; skip the caption. */
   hideCaption?: boolean;
   /** A flow step honours a capture that explicitly asks for a close-up. */
   zoomable?: boolean;
 }) {
-  const reducedMotion = Boolean(useReducedMotion());
-  const pointerX = useMotionValue(0);
-  const pointerY = useMotionValue(0);
-  const rotateYRaw = useTransform(pointerX, [-0.5, 0.5], [-7, 7]);
-  const rotateXRaw = useTransform(pointerY, [-0.5, 0.5], [6, -6]);
-  const rotateY = useSpring(rotateYRaw, { stiffness: 210, damping: 24, mass: 0.55 });
-  const rotateX = useSpring(rotateXRaw, { stiffness: 210, damping: 24, mass: 0.55 });
   const [failed, setFailed] = useState(false);
   const focus = zoomable ? focusHotspot(screenshot) : null;
+  const sources = screenshotSources(screenshot.src);
+  const size = intrinsicSize(screenshot.src);
+  // The frame takes the size the painted image WILL have — the sheet's width, the
+  // capture's own width, or what fits the screen's height, whichever is least — so
+  // an image that has not arrived yet already holds exactly its place.
+  const frameStyle: CSSProperties | undefined =
+    size.width && size.height
+      ? ({
+          '--gb-shot-w': `min(100%, ${size.width}px, calc(var(--gb-shot-max-h) * ${(size.width / size.height).toFixed(4)}))`,
+        } as CSSProperties)
+      : undefined;
 
-  function resetTilt() {
-    pointerX.set(0);
-    pointerY.set(0);
-  }
+  // Lazy: the whole guide is one document, so only the captures near the reader
+  // load, and the real size on the <img> keeps the page still while they do.
+  // No 3D tilt and no resting transform: every card of the guide is in the
+  // document at once, and a 3D transform on each would hold a GPU layer per
+  // capture and soften its pixels (REQ-GUIDE-013). The hover lift is 2D CSS.
+  const image = (
+    <picture>
+      <source type="image/avif" srcSet={sources.avif} />
+      <img
+        src={sources.webp}
+        alt={screenshot.caption}
+        {...intrinsicSize(screenshot.src)}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
+        className={focus ? 'gb-shot-img gb-shot-img--zoom' : 'gb-shot-img'}
+      />
+    </picture>
+  );
 
   return (
-    <div className="guide-shot-stage relative min-w-0">
-      <m.button
+    <div className="gb-shot">
+      <button
         type="button"
         disabled={failed}
         aria-label={
@@ -261,124 +290,49 @@ export function ScreenshotCard({
           if (failed) return;
           onOpen({ screenshot, slideTitle });
         }}
-        onPointerMove={(event) => {
-          if (reducedMotion || event.pointerType === 'touch') return;
-          const rect = event.currentTarget.getBoundingClientRect();
-          pointerX.set((event.clientX - rect.left) / rect.width - 0.5);
-          pointerY.set((event.clientY - rect.top) / rect.height - 0.5);
-        }}
-        onPointerLeave={resetTilt}
-        onPointerCancel={resetTilt}
-        whileHover={reducedMotion ? undefined : { y: -8, scale: 1.012 }}
-        whileTap={reducedMotion ? undefined : { scale: 0.988 }}
-        transition={{ type: 'spring', stiffness: 260, damping: 22, mass: 0.55 }}
-        style={
-          reducedMotion
-            ? undefined
-            : {
-                rotateX,
-                rotateY,
-                transformPerspective: 1500,
-                transformStyle: 'preserve-3d',
-              }
-        }
-        className="guide-shot-card group relative block w-full rounded-[28px] text-right outline-none focus-visible:ring-4 focus-visible:ring-amber-300/70"
+        className="gb-shot-button"
       >
-        <span
-          aria-hidden="true"
-          className="absolute inset-x-5 bottom-[-18px] h-16 rounded-[32px] bg-slate-950/35 blur-2xl transition duration-300 group-hover:bg-blue-950/45"
-          style={{ transform: 'translateZ(-36px) scale(.93)' }}
-        />
+        {failed ? (
+          <span className="gb-shot-failed">{SHOT_FAILED_TEXT}</span>
+        ) : focus ? (
+          // Close-up: the image is magnified and shifted so the marked control
+          // sits in the middle of a short frame. The translate percentages are of
+          // the image's own box, so this needs no pixel measurements and stays
+          // correct at any sheet width.
+          <span className="gb-shot-zoom-frame">
+            <span
+              className="gb-shot-zoom-inner"
+              style={{
+                width: `${focusScale(focus.width) * 100}%`,
+                transform: `translate(-${focus.x + focus.width / 2}%, -${focus.y + focus.height / 2}%)`,
+              }}
+            >
+              {image}
+              <HotspotLayer src={screenshot.src} only={screenshot.hotspotIds} strokeWidth={4.2} />
+            </span>
+          </span>
+        ) : (
+          // The frame hugs the painted image, so hotspot percentages land on the
+          // real control (a full-width box letterboxed the image and drifted them).
+          <span className={frameStyle ? 'gb-shot-frame gb-shot-frame--sized' : 'gb-shot-frame'} style={frameStyle}>
+            {image}
+            <HotspotLayer src={screenshot.src} only={screenshot.hotspotIds} />
+          </span>
+        )}
 
-        {/* No resting translateZ: a persistent 3D offset makes the GPU rasterize the
-            screenshot and stretch it ~1.6% through the perspective, blurring it. The
-            hover tilt on the parent still works; at rest the image stays pixel-perfect. */}
-        <span className="guide-shot-surface relative block overflow-hidden rounded-[28px] border border-white/70 bg-white shadow-[0_30px_80px_rgba(15,23,42,0.28),0_10px_24px_rgba(15,23,42,0.18)]">
-          <span className="flex items-center gap-2 border-b border-slate-200/90 bg-gradient-to-b from-white to-slate-100 px-4 py-2.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-400 shadow-inner" />
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-400 shadow-inner" />
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-inner" />
+        {(!hideCaption || !failed) && (
+          <span className="gb-shot-bar">
+            {!hideCaption && <span className="gb-shot-caption">{screenshot.caption}</span>}
             {!failed && (
-              <span className="mr-auto inline-flex items-center gap-1.5 text-[11px] font-black text-slate-500">
-                <Expand className="h-3.5 w-3.5" />
+              <span className="gb-shot-hint">
+                <Expand aria-hidden="true" />
                 לחצו להגדלה
               </span>
             )}
           </span>
-
-          {failed ? (
-            <span className="flex aspect-video items-center justify-center bg-slate-100 px-6 text-center text-sm font-black text-slate-500">
-              {SHOT_FAILED_TEXT}
-            </span>
-          ) : (
-            // The inner relative wrapper hugs the painted image, so hotspot
-            // percentages land on the real control (w-full letterboxing drifted them).
-            <span className="block overflow-hidden bg-white">
-              {focus ? (
-                // Close-up: the image is magnified and shifted so the marked
-                // control sits in the middle of a short frame. The translate
-                // percentages are of the image's own box, so this needs no
-                // pixel measurements and stays correct at any card width.
-                <span
-                  className="relative block overflow-hidden bg-white"
-                  style={{ height: 'clamp(210px, 36vh, 380px)' }}
-                >
-                  <span
-                    className="absolute left-1/2 top-1/2 block"
-                    style={{
-                      width: `${focusScale(focus.width) * 100}%`,
-                      transform: `translate(-${focus.x + focus.width / 2}%, -${focus.y + focus.height / 2}%)`,
-                    }}
-                  >
-                    <picture>
-                      <source type="image/avif" srcSet={screenshotSources(screenshot.src).avif} />
-                      <img
-                        src={screenshotSources(screenshot.src).webp}
-                        alt={screenshot.caption}
-                        loading="eager"
-                        decoding="async"
-                        onError={() => setFailed(true)}
-                        className="block w-full bg-white"
-                      />
-                    </picture>
-                    <HotspotLayer src={screenshot.src} only={screenshot.hotspotIds} strokeWidth={4.2} />
-                  </span>
-                </span>
-              ) : (
-                <span className="relative mx-auto block w-fit max-w-full">
-                  <picture>
-                    <source type="image/avif" srcSet={screenshotSources(screenshot.src).avif} />
-                    <img
-                      src={screenshotSources(screenshot.src).webp}
-                      alt={screenshot.caption}
-                      loading="eager"
-                      decoding="async"
-                      onError={() => setFailed(true)}
-                      className="block max-h-[53vh] max-w-full bg-white object-contain"
-                    />
-                  </picture>
-                  <HotspotLayer src={screenshot.src} only={screenshot.hotspotIds} />
-                </span>
-              )}
-            </span>
-          )}
-
-          {!hideCaption && (
-            <span className="flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3 text-sm font-black leading-relaxed text-slate-700">
-              <span>{screenshot.caption}</span>
-            </span>
-          )}
-
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-            style={{
-              background:
-                'linear-gradient(115deg, transparent 12%, rgba(255,255,255,.26) 35%, transparent 55%)',
-            }}
-          />
-        </span>
-      </m.button>
+        )}
+      </button>
     </div>
   );
 }
+
