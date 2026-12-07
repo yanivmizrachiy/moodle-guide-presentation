@@ -5,7 +5,8 @@
  * ones alone had no fullscreen at all on a Mac or an iPad. iPhone is the real
  * exception: iOS Safari grants fullscreen to <video> and to nothing else, so
  * `isFullscreenSupported()` is false there — callers hide the control rather than
- * show a dead one, and the guide's fixed 100dvh shell is what fills the screen.
+ * show a dead one, and the booklet's cover, which fills the first screen, is what
+ * fills it there.
  *
  * This module is the only place that touches the API. The auto-request on first
  * gesture and the manual toggle in the header both come through here, so they can

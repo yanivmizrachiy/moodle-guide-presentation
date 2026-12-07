@@ -34,9 +34,13 @@ const required = [
   'src/lib/analytics.ts',
   'src/main.tsx',
   'src/pages/Guide.tsx',
+  'src/components/guide/SlideSheet.tsx',
   'src/index.css',
+  'src/guide-booklet.css',
   'src/guide-visual-isolation.css',
+  'src/assets/fonts',
   'tests/e2e/viewport-fit.spec.ts',
+  'tests/e2e/content.spec.ts',
   'public/guide/jerusalem-math-logo.png',
   'public/guide/jerusalem-math-logo.webp',
   'public/guide/screenshots',
@@ -84,6 +88,11 @@ if (fs.existsSync(screenshotsModulePath)) {
   const shots = fs.readFileSync(screenshotsModulePath, 'utf8');
   if (!shots.includes('${import.meta.env.BASE_URL}guide/screenshots/')) {
     errors.push('Screenshot URLs must be built from import.meta.env.BASE_URL in src/components/guide/screenshots.tsx.');
+  }
+  // REQ-PRESENTATION-003: the booklet loads its captures lazily, so every <img>
+  // must carry the capture's real size or the page jumps while the reader reads.
+  if (!shots.includes("from 'virtual:guide-screenshot-sizes'") || !shots.includes('{...intrinsicSize(')) {
+    errors.push('Screenshots must carry their real size from virtual:guide-screenshot-sizes so lazy loading never moves the page (REQ-PRESENTATION-003).');
   }
 } else {
   errors.push('Missing required project item: src/components/guide/screenshots.tsx');
@@ -210,13 +219,52 @@ if (fs.existsSync(visualIsolationPath)) {
   if (!css.includes('article[data-cover="true"]')) {
     errors.push('Cover viewport-fit rule is missing from guide visual isolation.');
   }
-  // REQ-PRESENTATION-001 vs 002: ONLY the cover may be clipped shut. Clipping
-  // content slides too put text and controls out of reach on every desktop width.
-  if (!css.includes('/* REQ-PRESENTATION-001 cover no-scroll')) {
-    errors.push('The cover must keep its single-viewport no-scroll rule (REQ-PRESENTATION-001).');
+  // REQ-PRESENTATION-001: the cover fills the first screen and fits it whole —
+  // by sizing, never by clipping or by an inner scrollbar.
+  if (!css.includes('/* REQ-PRESENTATION-001 cover fits one viewport')) {
+    errors.push('The cover must keep its first-screen fit rule (REQ-PRESENTATION-001).');
   }
-  if (/article\[data-slide-id\](?![^{]*:not\(\[data-cover\]\))[^{]*\{[^}]*overflow:\s*hidden/.test(css)) {
-    errors.push('Content slides must not be clipped shut: they scroll inside the article (REQ-PRESENTATION-002).');
+}
+
+// REQ-PRESENTATION-001/002: no sheet of the booklet — the cover included — is
+// clipped shut or turned into a scroll area of its own: a content sheet is as
+// tall as what it teaches and the document scrolls. The guard reads every rule
+// whose SUBJECT is a sheet (the last compound of the selector), in both style
+// files, so a descendant rule such as `.gb-sheet .gb-shot-button` is not
+// mistaken for the sheet itself. Earlier versions of this guard exempted the
+// very selector a content slide is written with (REQ-STABILITY-009).
+function sheetClipRules(css) {
+  const offenders = [];
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const match of withoutComments.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selectors = match[1].trim();
+    const body = match[2];
+    if (selectors.startsWith('@')) continue;
+    if (!/overflow(?:-[xy])?\s*:\s*(?:hidden|auto|scroll|clip)/.test(body)) continue;
+    for (const selector of selectors.split(',')) {
+      const parts = selector.trim().split(/\s*[>+~]\s*|\s+/).filter(Boolean);
+      const subject = parts[parts.length - 1] ?? '';
+      if (/(?:^|[^\w-])(?:article|\.gb-sheet|\.gb-cover)(?![\w-])/.test(subject) || /^article/.test(subject)) {
+        offenders.push(selector.trim());
+      }
+    }
+  }
+  return offenders;
+}
+for (const relative of ['src/guide-visual-isolation.css', 'src/guide-booklet.css']) {
+  const cssPath = path.join(root, relative);
+  if (!fs.existsSync(cssPath)) continue;
+  for (const selector of sheetClipRules(fs.readFileSync(cssPath, 'utf8'))) {
+    errors.push(`A sheet must never be clipped shut or scroll inside itself (REQ-PRESENTATION-002): ${relative} → ${selector}`);
+  }
+}
+
+// REQ-DESIGN-001: the booklet's fonts are served from this repository. A font
+// CDN would send every teacher's visit to a third party and break offline use.
+for (const relative of ['index.html', 'src/index.css', 'src/guide-booklet.css', 'src/guide-visual-isolation.css']) {
+  const filePath = path.join(root, relative);
+  if (fs.existsSync(filePath) && /fonts\.(?:googleapis|gstatic)\.com/.test(fs.readFileSync(filePath, 'utf8'))) {
+    errors.push(`Fonts must be self-hosted, not loaded from a font CDN (REQ-DESIGN-001): ${relative}`);
   }
 }
 
@@ -232,15 +280,21 @@ if (fs.existsSync(viewportTestPath)) {
   if (!viewportTest.includes('1280, height: 640')) {
     errors.push('Viewport regression test must keep the short laptop browser viewport case.');
   }
-  // REQ-PRESENTATION-002: a content slide may scroll inside its own article — it
-  // teaches click-after-click with full screenshots and is taller than a phone by
-  // design. Only the cover is one screen (REQ-PRESENTATION-001). What must never
-  // regress is the page scrolling or anything scrolling sideways.
-  if (!viewportTest.includes('scrollWidth > metrics.clientWidth + 1')) {
-    errors.push('Viewport regression test must detect horizontal overflow on every published slide.');
+  // REQ-PRESENTATION-002/003 (booklet model, 02.12.2026): a content sheet is as
+  // tall as what it teaches and the DOCUMENT scrolls. What must never regress is a
+  // sheet scrolling inside itself, nested scroll areas, gaps or jumps, and
+  // anything scrolling sideways at any width from 320px up.
+  if (!viewportTest.includes('sheet.scrollWidth > sheet.clientWidth + 1')) {
+    errors.push('Viewport regression test must detect horizontal overflow on every published sheet.');
   }
-  if (!viewportTest.includes('documentScrollHeight > metrics.viewportHeight + 1')) {
-    errors.push('Viewport regression test must detect the document itself becoming scrollable.');
+  if (!viewportTest.includes('a sheet never scrolls inside itself')) {
+    errors.push('Viewport regression test must prove a sheet never scrolls inside itself (REQ-PRESENTATION-002).');
+  }
+  if (!viewportTest.includes('the document is the one scroll surface')) {
+    errors.push('Viewport regression test must prove the document is the one scroll surface (REQ-PRESENTATION-003).');
+  }
+  if (!viewportTest.includes('PHONE_WIDTHS = [320')) {
+    errors.push('Viewport regression test must keep the 320px phone case (REQ-PRESENTATION-006).');
   }
   // REQ-PRESENTATION-005 and REQ-PRESENTATION-006.
   if (!viewportTest.includes('the cover carries no navigation controls')) {
@@ -248,6 +302,18 @@ if (fs.existsSync(viewportTestPath)) {
   }
   if (!viewportTest.includes('width: 375')) {
     errors.push('Viewport regression test must keep the 375px phone case.');
+  }
+}
+
+// Owner decision 02.12.2026: the booklet layout may not lose a word, capture,
+// mark or link. The content spec proves it against the canonical deck itself.
+const contentTestPath = path.join(root, 'tests/e2e/content.spec.ts');
+if (fs.existsSync(contentTestPath)) {
+  const contentTest = fs.readFileSync(contentTestPath, 'utf8');
+  for (const anchor of ['PUBLISHED_GUIDE_SLIDES', 'collectSlideScreenshots', 'getVisibleGuideHotspots']) {
+    if (!contentTest.includes(anchor)) {
+      errors.push(`Content preservation test must read the canonical deck through ${anchor}.`);
+    }
   }
 }
 

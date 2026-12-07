@@ -5,8 +5,8 @@ import { startAnalytics } from './lib/analytics';
 import { installFirstInteractionFullscreen } from './lib/fullscreen';
 import { isDistrictEmbedMode } from './lib/embed';
 import './index.css';
+import './guide-booklet.css';
 import './guide-visual-isolation.css';
-import './guide-theme-porcelain.css';
 
 type GuideErrorBoundaryState = { failed: boolean };
 
@@ -39,9 +39,9 @@ class GuideErrorBoundary extends React.Component<React.PropsWithChildren, GuideE
           alignItems: 'center',
           justifyContent: 'center',
           gap: 20,
-          background: '#020617',
-          color: '#fff',
-          fontFamily: "'Heebo', system-ui, sans-serif",
+          background: '#f3f6fa',
+          color: '#15336b',
+          fontFamily: "'Assistant Variable', 'Assistant', system-ui, sans-serif",
           textAlign: 'center',
           padding: 24,
         }}
@@ -52,9 +52,9 @@ class GuideErrorBoundary extends React.Component<React.PropsWithChildren, GuideE
           onClick={() => window.location.reload()}
           style={{
             border: 'none',
-            borderRadius: 9999,
-            background: '#f59e0b',
-            color: '#1e293b',
+            borderRadius: 4,
+            background: '#1f4fbf',
+            color: '#ffffff',
             fontFamily: 'inherit',
             fontSize: 17,
             fontWeight: 900,
@@ -70,7 +70,15 @@ class GuideErrorBoundary extends React.Component<React.PropsWithChildren, GuideE
 }
 
 if (!isDistrictEmbedMode()) installFirstInteractionFullscreen();
-startAnalytics();
+// Analytics must never prevent the guide from rendering (REQ-ANALYTICS-006). Its own
+// setup is defensive, but this call runs before ReactDOM.render below, so a throw here
+// would abort module evaluation and leave a blank page — GuideErrorBoundary cannot
+// catch what happens before render. This guard is the last line of defence.
+try {
+  startAnalytics();
+} catch (error) {
+  console.error('Analytics failed to start:', error);
+}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

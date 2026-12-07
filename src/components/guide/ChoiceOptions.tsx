@@ -20,23 +20,17 @@ function ChoiceOptionCard({
   onOpenScreenshot: (state: LightboxState) => void;
 }) {
   return (
-    <section
-      aria-label={option.label}
-      className="flex min-w-0 flex-col overflow-hidden rounded-3xl border-2 border-blue-200 bg-white/92 shadow-[0_16px_44px_rgba(15,23,42,0.10)] backdrop-blur"
-    >
+    <section aria-label={option.label} className="gb-lane gb-option">
       {/* The options are alternatives, not steps 1-2-3, so the header carries
           the option's own name and no step number (as in a two-path branch). */}
-      <h3 className="flex items-center gap-2.5 bg-blue-50 px-4 py-3 text-base font-black text-blue-950 sm:text-lg">
-        <span
-          aria-hidden="true"
-          className="h-5 w-1.5 shrink-0 rounded-full bg-gradient-to-br from-blue-700 to-blue-900"
-        />
+      <h4 className="gb-lane-head">
+        <span aria-hidden="true" className="gb-lane-mark" />
         {option.label}
-      </h3>
+      </h4>
 
-      <div className="grid gap-3 p-3.5 sm:p-4">
-        <p className="text-sm font-black leading-relaxed text-slate-700 sm:text-base">{option.meaning}</p>
-        {/* The sentence above already labels the screen, so the caption bar is
+      <div className="gb-lane-body">
+        <p className="gb-option-meaning">{option.meaning}</p>
+        {/* The sentence above already labels the screen, so the caption is
             hidden here exactly as it is inside a flow step. */}
         <ScreenshotCard
           screenshot={option.screenshot}
@@ -61,7 +55,7 @@ export function ChoiceOptions({
   if (choice.options.length === 0) return null;
 
   return (
-    <section aria-label="האפשרויות שעל המסך" className="mt-2 grid gap-4">
+    <section aria-label="האפשרויות שעל המסך" className="gb-choice">
       {choice.options.map((option) => (
         <ChoiceOptionCard
           key={option.label}
