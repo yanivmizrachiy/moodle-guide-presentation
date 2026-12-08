@@ -3,6 +3,7 @@ import { AnimatePresence, LazyMotion, domAnimation, m, useReducedMotion } from '
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   ChevronsDown,
   Facebook,
   Home,
@@ -23,6 +24,7 @@ import {
 } from '@/lib/fullscreen';
 import { isDistrictEmbedMode, notifyDistrictParentOfGuideLocation } from '@/lib/embed';
 import {
+  BOOKLET_LINK,
   FIRST_GUIDE_SLIDE_ID,
   GUIDE_ATTRIBUTION,
   GUIDE_SECTIONS,
@@ -726,6 +728,74 @@ export default function Guide() {
             {sheets}
           </main>
 
+          {/* Wide screens: the page's actions stand beside the A4 page, opposite
+              the chapter rail — the booklet's sheet with its controls at the
+              sides (owner decision 08.12.2026). The top bar's buttons and the
+              bottom pager step aside there. On the cover only search and the
+              fullscreen control stay (REQ-PRESENTATION-005). */}
+          <nav className="gb-dock" aria-label="פעולות" data-chapter={slide.section}>
+            <div className="gb-dock-inner">
+              {!isCover && (
+                <>
+                  <button type="button" onClick={() => jumpToSlide(FIRST_GUIDE_SLIDE_ID)} className="gb-dock-btn">
+                    <Home aria-hidden="true" />
+                    עמוד הבית
+                  </button>
+                  <button type="button" onClick={() => openPanel('menu')} className="gb-dock-btn">
+                    <List aria-hidden="true" />
+                    תוכן העניינים
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                aria-label="חיפוש במצגת"
+                onClick={() => openPanel('search')}
+                className="gb-dock-btn"
+              >
+                <Search aria-hidden="true" />
+                חיפוש
+              </button>
+              {!isCover && (
+                <div className="gb-dock-pager">
+                  <button
+                    type="button"
+                    onClick={() => goBy(-1)}
+                    aria-label="לשקף הקודם"
+                    disabled={!canGoPrevious}
+                    className="gb-dock-step gb-dock-prev"
+                  >
+                    <ArrowRight aria-hidden="true" />
+                  </button>
+                  <span className="gb-dock-count">
+                    {currentIndex + 1} מתוך {SEQUENCE.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => goBy(1)}
+                    aria-label="לשקף הבא"
+                    disabled={!canGoNext}
+                    className="gb-dock-step gb-dock-next"
+                  >
+                    <ArrowLeft aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              {fullscreenSupported && (
+                <button type="button" onClick={() => void toggleFullscreen()} className="gb-dock-btn">
+                  {isFullscreen ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+                  {isFullscreen ? 'יציאה ממסך מלא' : 'מעבר למסך מלא'}
+                </button>
+              )}
+              {!isCover && (
+                <a href={BOOKLET_LINK.href} target="_blank" rel="noopener noreferrer" className="gb-dock-booklet">
+                  <BookOpen aria-hidden="true" />
+                  {BOOKLET_LINK.label}
+                </a>
+              )}
+            </div>
+          </nav>
+
           {!isCover && (
             <nav className="gb-pager" aria-label="מעבר בין שקפים">
               <div className="gb-pager-inner">
@@ -869,13 +939,23 @@ export default function Guide() {
                         })}
                       </div>
                     </div>
-                    {/* Way back to the cover, and the owner's page — one source for
+                    {/* Way back to the cover, the booklet at its own link
+                        (REQ-SITES-005), and the owner's page — one source for
                         the follow link (REQ-CONTENT-010). */}
                     <footer className="gb-dialog-foot">
                       <button type="button" onClick={() => jumpToSlide(FIRST_GUIDE_SLIDE_ID)} className="gb-pill">
                         <Home aria-hidden="true" />
                         חזרה לעמוד השער
                       </button>
+                      <a
+                        href={BOOKLET_LINK.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="gb-pill gb-pill--booklet"
+                      >
+                        <BookOpen aria-hidden="true" />
+                        {BOOKLET_LINK.label}
+                      </a>
                       <a
                         href={GUIDE_ATTRIBUTION.follow.href}
                         target="_blank"

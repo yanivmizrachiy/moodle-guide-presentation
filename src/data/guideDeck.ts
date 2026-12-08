@@ -125,6 +125,8 @@ export type GuideSlide = {
   editModeTeachingToggle?: boolean;
   /** Renders the emphasized group of edit-mode-dependent operations, derived from requiresEditMode (REQ-CONTENT-004). */
   editModeGroup?: boolean;
+  /** Shows the prominent card that opens the booklet „מה צריך לעשות במודל?” at its own link (REQ-SITES-005). */
+  bookletCard?: boolean;
 };
 
 /**
@@ -250,6 +252,17 @@ export const GUIDE_ATTRIBUTION = {
     href: 'https://www.facebook.com/p/%D7%94%D7%93%D7%A4%D7%99%D7%9D-%D7%A9%D7%9C-%D7%99%D7%A0%D7%99%D7%91-61562668603240/',
   },
 } as const;
+
+/**
+ * The booklet „מה צריך לעשות במודל?” — an independent site with its own
+ * permanent link (REQ-SITES-001). The guide only opens it, from the tasks
+ * slide and from the table of contents: never a copy, an iframe or a
+ * redirect (REQ-SITES-005, owner decision 08.12.2026).
+ */
+export const BOOKLET_LINK: GuideLink = {
+  href: 'https://yaniv-raz-math-presentation.vercel.app/questions/',
+  label: 'מה צריך לעשות במודל?',
+};
 
 /** Slide 1: the presentation cover. */
 export const FIRST_GUIDE_SLIDE_ID = 'cover';
@@ -2137,7 +2150,8 @@ const AUTHORED_GUIDE_SLIDES: AuthoredGuideSlide[] = [
     'כיתה ז׳ — משימה 1: 1.11.26-13.11.26. תכנים: מערכת צירים רביע ראשון: קריאת נקודות, סימון נקודות, אורך קטע, השלמת נקודה חסרה למלבן, חישוב שטח מלבן. זוויות: מדידת זוויות, אומדן גודל של זווית, סוגי זוויות, חוצה זווית, סכום והפרש זוויות. מספרים מכוונים: סדר על ציר המספרים, חיבור חיסור מספרים מכוונים. הערות / דגשים: 50% - שאלות קצרות / 50% - שאלה אוריינית. משימה 2: 26.1.27-4.2.27. משימה 3: 14.3.27-26.3.27. מבחן מפמ״ר: 23.5.27-4.6.27.',
     'כיתה ח׳ — משימה 1: 25.10.26-6.11.26. תכנים: יחס, פרופורציה, קנה מידה, אחוזים, זוויות מתחלפות ומתאימות בין ישרים מקבילים, משפט פיתגורס, היקף מעגל, שטח עיגול ומשוואות לינאריות. הערות / דגשים: 50% מהמשימה - שאלות קצרות / 50% מהמשימה - שאלה אוריינית. משימה 2: 26.1.27-4.2.27. משימה 3: 14.3.27-26.3.27. משימה 4 - מבחן מפמ״ר: 23.5.27-4.6.27.',
   ],
-  keywords: ['שליחת משימה', 'קישור משימה', 'שיתוף', 'משימות הערכה', 'כיתה ז', 'כיתה ח', 'תשפ״ז', 'מבחן מפמ״ר'],
+  keywords: ['שליחת משימה', 'קישור משימה', 'שיתוף', 'משימות הערכה', 'כיתה ז', 'כיתה ח', 'תשפ״ז', 'מבחן מפמ״ר', 'מה צריך לעשות במודל'],
+  bookletCard: true,
   status: 'ready',
   },
   {

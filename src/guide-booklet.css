@@ -72,7 +72,10 @@
   --gb-topbar-h: 56px;
   --gb-top: calc(var(--gb-topbar-h) + env(safe-area-inset-top, 0px));
   --gb-sheet-max: 1040px;
+  /* a content sheet is an A4 page, as in the booklet: 210 mm at 96 dpi */
+  --gb-page-w: 794px;
   --gb-rail-w: 272px;
+  --gb-dock-w: 224px;
   /* the chapter colour; every chapter sets its own pair below */
   --gb-ch: var(--gb-royal);
   --gb-ch-soft: #e8f1ff;
@@ -475,6 +478,18 @@ body {
   }
 }
 
+/* From tablets up a content sheet is an A4 page, as in the booklet (owner
+ * decision 08.12.2026): A4 wide, at least A4 tall, and longer when what it
+ * teaches is longer — never clipped and never a scroll area of its own
+ * (REQ-PRESENTATION-002). The cover keeps its own size (REQ-PRESENTATION-001). */
+@media (min-width: 600px) {
+  .gb-sheet:not(.gb-cover) {
+    --px: clamp(18px, 4vw, 40px);
+    width: min(calc(100% - 32px), var(--gb-page-w));
+    aspect-ratio: 210 / 297;
+  }
+}
+
 /* ---------- sheet head ---------- */
 .gb-head {
   position: relative;
@@ -821,6 +836,13 @@ body {
   text-decoration: none;
 }
 
+/* the booklet card (REQ-SITES-005): its look is the soft-glass card in
+ * guide-visual-isolation.css; here only the label taking the free width */
+.gb-booklet-card span {
+  flex: 1;
+  min-width: 0;
+}
+
 /* ---------- two paths, choices, practice and dependent groups ---------- */
 .gb-branch {
   container-type: inline-size;
@@ -904,7 +926,10 @@ body {
   font-weight: 900;
 }
 
-@container (min-width: 760px) {
+/* REQ-GUIDE-004: two lanes side by side whenever the sheet is wide enough —
+ * which includes the A4 page on a laptop (its text column is ~650-714px),
+ * not only the old wide sheet; narrower sheets keep the connected stack */
+@container (min-width: 640px) {
   .gb-branch-grid {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: stretch;
@@ -1252,6 +1277,16 @@ body {
   animation: gb-logo-spin 24s linear infinite;
 }
 
+/* REQ-PRESENTATION-001: beside the side actions the cover is narrower, so its
+ * lines wrap more; on a short laptop screen the logo gives up the height
+ * that keeps the whole cover on the first screen */
+@media (min-width: 1100px) and (max-height: 720px) {
+  .gb-cover-logo img {
+    width: clamp(64px, 12svh, 136px);
+    height: clamp(64px, 12svh, 136px);
+  }
+}
+
 /* the district logo turns slowly, always (as in the booklet) */
 @keyframes gb-logo-spin {
   to {
@@ -1396,14 +1431,147 @@ body {
   opacity: 0.3;
 }
 
-.gb-pager-prev {
+.gb-pager-prev,
+.gb-dock-prev {
   background: var(--gb-blue-soft);
   color: var(--gb-royal);
 }
 
-.gb-pager-next {
+.gb-pager-next,
+.gb-dock-next {
   background: var(--gb-royal);
   color: #fff;
+}
+
+/* ---------- action dock (wide screens) ----------
+ * Beside the A4 page, opposite the chapter rail, the page's actions stand at
+ * the side (owner decision 08.12.2026): home, contents, search, previous /
+ * next with the sheet count, fullscreen, and the booklet at its own link. */
+.gb-dock {
+  display: none;
+}
+
+@media (min-width: 1100px) {
+  .gb-dock {
+    position: fixed;
+    top: var(--gb-top);
+    bottom: 0;
+    inset-inline-end: 0;
+    z-index: 30;
+    display: flex;
+    width: var(--gb-dock-w);
+    flex-direction: column;
+    justify-content: center;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 18px 14px;
+    background: #fff;
+    border-inline-start: 1px solid var(--gb-rule-soft);
+  }
+
+  .gb-doc {
+    margin-inline-end: var(--gb-dock-w);
+  }
+
+  /* the dock carries the actions here: the top bar keeps the chapter being
+     read, and the bottom pager steps aside */
+  .gb-topbar-group,
+  .gb-pager {
+    display: none;
+  }
+}
+
+.gb-dock-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* two classes: beats `.gb-app button { font: inherit }` so the labels stay bold */
+.gb-dock .gb-dock-btn {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1.5px solid var(--gb-rule-soft);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--gb-navy);
+  font-size: 15.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: start;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.gb-dock-btn:hover {
+  border-color: var(--gb-ch);
+  background: var(--gb-ch-soft);
+}
+
+.gb-dock-btn svg {
+  width: 20px;
+  height: 20px;
+  color: var(--gb-ch);
+}
+
+.gb-dock-pager {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 6px;
+  margin-block: 6px;
+}
+
+.gb-dock-step {
+  display: inline-flex;
+  width: 48px;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 4px;
+}
+
+.gb-dock-step svg {
+  width: 20px;
+  height: 20px;
+}
+
+.gb-dock-count {
+  color: var(--gb-navy);
+  font-size: 14.5px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.gb-dock-booklet {
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 4px;
+  background: var(--gb-navy);
+  box-shadow: 0 6px 16px #15336b33;
+  color: #fff;
+  font-size: 15.5px;
+  font-weight: 900;
+  line-height: 1.3;
+  text-decoration: none;
+  transition: background-color 0.2s ease;
+}
+
+.gb-dock-booklet:hover {
+  background: var(--gb-royal);
+}
+
+.gb-dock-booklet svg {
+  width: 22px;
+  height: 22px;
 }
 
 .gb-pager-word {
@@ -1711,6 +1879,17 @@ body {
   background: #f1f3f7;
 }
 
+/* the booklet at its own link, in the contents footer (REQ-SITES-005) */
+.gb-pill--booklet {
+  background: var(--gb-navy);
+  color: #fff;
+  text-decoration: none;
+}
+
+.gb-pill--booklet:hover {
+  background: var(--gb-royal);
+}
+
 .gb-pill svg {
   width: 18px;
   height: 18px;
@@ -1935,6 +2114,7 @@ body {
 
   .gb-topbar,
   .gb-rail,
+  .gb-dock,
   .gb-pager,
   .gb-overlay,
   .gb-lightbox-overlay,
@@ -1948,11 +2128,18 @@ body {
     padding: 0;
   }
 
-  .gb-sheet {
+  .gb-sheet,
+  .gb-sheet:not(.gb-cover) {
     width: 100%;
     box-shadow: none;
     break-before: page;
     opacity: 1 !important;
+  }
+
+  /* paper is already A4: a sheet that is A4 tall on screen would spill onto a
+     second, nearly blank page inside the printer's margins */
+  .gb-sheet:not(.gb-cover) {
+    aspect-ratio: auto;
   }
 
   .gb-sheet.gb-cover {
@@ -1970,6 +2157,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .gb-sheet,
   .gb-doc,
+  .gb-dock-btn,
+  .gb-dock-booklet,
   .gb-shot-button,
   .gb-topbar-progress,
   .gb-pager-bar i {

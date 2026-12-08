@@ -7,9 +7,10 @@ import { PUBLISHED_GUIDE_SLIDES } from '../../src/data/guideDeck';
 //
 // REQ-PRESENTATION-001  the cover, the first sheet, fills the first screen and
 //                       fits it whole — nothing of it below the fold.
-// REQ-PRESENTATION-002  a content sheet is as tall as what it teaches; the
-//                       document scrolls, a sheet never scrolls inside itself
-//                       and is never clipped shut.
+// REQ-PRESENTATION-002  a content sheet is an A4 page that grows with what it
+//                       teaches (owner decision 08.12.2026); the document
+//                       scrolls, a sheet never scrolls inside itself and is
+//                       never clipped shut.
 // REQ-PRESENTATION-003  the document is the one scroll surface: no nested
 //                       scroll areas, no blank gaps, no jumps when captures load.
 // REQ-PRESENTATION-005  the cover carries no navigation controls.
@@ -66,8 +67,10 @@ async function sideways(page: Page) {
       }
     }
 
-    // The fixed chrome — top bar and pager — never pushes a control off the edge.
-    for (const element of document.querySelectorAll<HTMLElement>('header.gb-topbar button, nav.gb-pager button')) {
+    // The fixed chrome — top bar, pager and the side actions — never pushes a control off the edge.
+    for (const element of document.querySelectorAll<HTMLElement>(
+      'header.gb-topbar button, nav.gb-pager button, nav.gb-dock button, nav.gb-dock a'
+    )) {
       const box = element.getBoundingClientRect();
       if (box.width === 0) continue;
       if (box.left < -1 || box.right > viewportWidth + 1) {
@@ -261,7 +264,7 @@ test('the cover carries no navigation controls', async ({ page }) => {
   await expect(page.locator('article[data-cover="true"]')).toBeInViewport();
 
   // The chrome around the cover, and the cover itself.
-  const coverScreen = page.locator('header.gb-topbar, nav.gb-pager, nav.gb-rail, article[data-cover="true"]');
+  const coverScreen = page.locator('header.gb-topbar, nav.gb-pager, nav.gb-rail, nav.gb-dock, article[data-cover="true"]');
   for (const label of ['עמוד הבית', 'תוכן העניינים', 'חזרה שלב אחד אחורה', 'לשקף הקודם', 'לשקף הבא']) {
     await expect(coverScreen.getByRole('button', { name: label, exact: true }), `the cover must not offer „${label}”`).toHaveCount(0);
   }
@@ -348,4 +351,44 @@ test('short mobile screens never clip the cover start control', async ({ page },
     });
     expect(inside, `${viewport.width}x${viewport.height}: start control spilled out of the cover`).toBe(true);
   }
+});
+
+// Owner decision 08.12.2026: from tablets up a content sheet is an A4 page, as
+// in the booklet, and on a wide screen the page's actions stand at its side,
+// opposite the colored chapter rail. The top bar then keeps only the chapter
+// being read, and the bottom pager steps aside.
+test('on a wide screen every content sheet is an A4 page with the actions at its side', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'The side actions are a wide-screen layout.');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./?slide=edit-mode');
+  await settleFonts(page);
+
+  const layout = await page.evaluate(() => {
+    const sheets = [...document.querySelectorAll<HTMLElement>('article[data-slide-id]:not([data-cover])')];
+    const notA4 = sheets
+      .map((sheet) => ({ id: sheet.dataset.slideId, box: sheet.getBoundingClientRect() }))
+      .filter(({ box }) => Math.abs(box.width - 794) > 1 || box.height < (box.width * 297) / 210 - 1)
+      .map(({ id, box }) => `${id}: ${Math.round(box.width)}x${Math.round(box.height)}`);
+    const sheet = sheets[0].getBoundingClientRect();
+    const dock = document.querySelector('nav.gb-dock')!.getBoundingClientRect();
+    const rail = document.querySelector('nav.gb-rail')!.getBoundingClientRect();
+    return { notA4, sheetLeft: sheet.left, sheetRight: sheet.right, dockRight: dock.right, railLeft: rail.left };
+  });
+  expect(layout.notA4, 'content sheets that are not A4 pages').toEqual([]);
+  expect(layout.dockRight, 'the side actions cover the page').toBeLessThanOrEqual(layout.sheetLeft + 1);
+  expect(layout.sheetRight, 'the page runs under the chapter rail').toBeLessThanOrEqual(layout.railLeft + 1);
+
+  const dock = page.locator('nav.gb-dock');
+  for (const name of ['עמוד הבית', 'תוכן העניינים', 'חיפוש במצגת', 'לשקף הקודם', 'לשקף הבא']) {
+    await expect(dock.getByRole('button', { name, exact: true }), `the side actions lack „${name}”`).toBeVisible();
+  }
+  const booklet = dock.getByRole('link', { name: 'מה צריך לעשות במודל?' });
+  await expect(booklet).toHaveAttribute('href', 'https://yaniv-raz-math-presentation.vercel.app/questions/');
+  await expect(booklet).toHaveAttribute('target', '_blank');
+  await expect(page.locator('header.gb-topbar button:visible')).toHaveCount(0);
+  await expect(page.locator('nav.gb-pager')).toBeHidden();
+
+  const index = PUBLISHED_GUIDE_SLIDES.findIndex((item) => item.id === 'edit-mode');
+  await dock.getByRole('button', { name: 'לשקף הבא', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`slide=${PUBLISHED_GUIDE_SLIDES[index + 1].id}(&|$)`));
 });
