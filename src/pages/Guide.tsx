@@ -728,6 +728,74 @@ export default function Guide() {
             {sheets}
           </main>
 
+          {/* Wide screens: the page's actions stand beside the A4 page, opposite
+              the chapter rail — the booklet's sheet with its controls at the
+              sides (owner decision 08.12.2026). The top bar's buttons and the
+              bottom pager step aside there. On the cover only search and the
+              fullscreen control stay (REQ-PRESENTATION-005). */}
+          <nav className="gb-dock" aria-label="פעולות" data-chapter={slide.section}>
+            <div className="gb-dock-inner">
+              {!isCover && (
+                <>
+                  <button type="button" onClick={() => jumpToSlide(FIRST_GUIDE_SLIDE_ID)} className="gb-dock-btn">
+                    <Home aria-hidden="true" />
+                    עמוד הבית
+                  </button>
+                  <button type="button" onClick={() => openPanel('menu')} className="gb-dock-btn">
+                    <List aria-hidden="true" />
+                    תוכן העניינים
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                aria-label="חיפוש במצגת"
+                onClick={() => openPanel('search')}
+                className="gb-dock-btn"
+              >
+                <Search aria-hidden="true" />
+                חיפוש
+              </button>
+              {!isCover && (
+                <div className="gb-dock-pager">
+                  <button
+                    type="button"
+                    onClick={() => goBy(-1)}
+                    aria-label="לשקף הקודם"
+                    disabled={!canGoPrevious}
+                    className="gb-dock-step gb-dock-prev"
+                  >
+                    <ArrowRight aria-hidden="true" />
+                  </button>
+                  <span className="gb-dock-count">
+                    {currentIndex + 1} מתוך {SEQUENCE.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => goBy(1)}
+                    aria-label="לשקף הבא"
+                    disabled={!canGoNext}
+                    className="gb-dock-step gb-dock-next"
+                  >
+                    <ArrowLeft aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              {fullscreenSupported && (
+                <button type="button" onClick={() => void toggleFullscreen()} className="gb-dock-btn">
+                  {isFullscreen ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+                  {isFullscreen ? 'יציאה ממסך מלא' : 'מעבר למסך מלא'}
+                </button>
+              )}
+              {!isCover && (
+                <a href={BOOKLET_LINK.href} target="_blank" rel="noopener noreferrer" className="gb-dock-booklet">
+                  <BookOpen aria-hidden="true" />
+                  {BOOKLET_LINK.label}
+                </a>
+              )}
+            </div>
+          </nav>
+
           {!isCover && (
             <nav className="gb-pager" aria-label="מעבר בין שקפים">
               <div className="gb-pager-inner">
