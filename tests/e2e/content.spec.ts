@@ -192,3 +192,28 @@ test('every capture in the booklet loads', async ({ page }, testInfo) => {
   expect(failed, 'captures that did not load').toEqual([]);
   await expect(page.getByText('הצילום לא נטען')).toHaveCount(0);
 });
+
+// REQ-SITES-005 (owner decision 08.12.2026): the tasks slide carries a
+// prominent card to the booklet „מה צריך לעשות במודל?”, and the contents a
+// button of the same name. Both open the booklet at its own permanent link in
+// a new tab — a link only: no copy of the booklet and no frame of it.
+test('the tasks slide and the contents open the booklet at its own link', async ({ page }) => {
+  const bookletUrl = 'https://yaniv-raz-math-presentation.vercel.app/questions/';
+  await page.goto('./?slide=send-task');
+  const sheet = page.locator('article[data-slide-id="send-task"]');
+  const card = sheet.getByRole('link', { name: 'מה צריך לעשות במודל?' });
+  await card.scrollIntoViewIfNeeded();
+  await expect(card).toBeVisible();
+  await expect(card).toHaveAttribute('href', bookletUrl);
+  await expect(card).toHaveAttribute('target', '_blank');
+  await expect(card).toHaveAttribute('rel', /noopener/);
+  const box = await card.boundingBox();
+  expect(box?.height ?? 0, 'the card is a prominent card, not a small pill').toBeGreaterThanOrEqual(56);
+  await expect(page.locator('iframe')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'תוכן העניינים', exact: true }).click();
+  const entry = page.getByRole('dialog').getByRole('link', { name: 'מה צריך לעשות במודל?' });
+  await expect(entry).toBeVisible();
+  await expect(entry).toHaveAttribute('href', bookletUrl);
+  await expect(entry).toHaveAttribute('target', '_blank');
+});

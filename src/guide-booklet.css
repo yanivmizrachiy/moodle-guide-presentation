@@ -821,6 +821,13 @@ body {
   text-decoration: none;
 }
 
+/* the booklet card (REQ-SITES-005): its look is the soft-glass card in
+ * guide-visual-isolation.css; here only the label taking the free width */
+.gb-booklet-card span {
+  flex: 1;
+  min-width: 0;
+}
+
 /* ---------- two paths, choices, practice and dependent groups ---------- */
 .gb-branch {
   container-type: inline-size;
@@ -1709,6 +1716,17 @@ body {
 
 .gb-pill:hover {
   background: #f1f3f7;
+}
+
+/* the booklet at its own link, in the contents footer (REQ-SITES-005) */
+.gb-pill--booklet {
+  background: var(--gb-navy);
+  color: #fff;
+  text-decoration: none;
+}
+
+.gb-pill--booklet:hover {
+  background: var(--gb-royal);
 }
 
 .gb-pill svg {

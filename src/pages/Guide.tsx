@@ -3,6 +3,7 @@ import { AnimatePresence, LazyMotion, domAnimation, m, useReducedMotion } from '
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   ChevronsDown,
   Facebook,
   Home,
@@ -23,6 +24,7 @@ import {
 } from '@/lib/fullscreen';
 import { isDistrictEmbedMode, notifyDistrictParentOfGuideLocation } from '@/lib/embed';
 import {
+  BOOKLET_LINK,
   FIRST_GUIDE_SLIDE_ID,
   GUIDE_ATTRIBUTION,
   GUIDE_SECTIONS,
@@ -869,13 +871,23 @@ export default function Guide() {
                         })}
                       </div>
                     </div>
-                    {/* Way back to the cover, and the owner's page — one source for
+                    {/* Way back to the cover, the booklet at its own link
+                        (REQ-SITES-005), and the owner's page — one source for
                         the follow link (REQ-CONTENT-010). */}
                     <footer className="gb-dialog-foot">
                       <button type="button" onClick={() => jumpToSlide(FIRST_GUIDE_SLIDE_ID)} className="gb-pill">
                         <Home aria-hidden="true" />
                         חזרה לעמוד השער
                       </button>
+                      <a
+                        href={BOOKLET_LINK.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="gb-pill gb-pill--booklet"
+                      >
+                        <BookOpen aria-hidden="true" />
+                        {BOOKLET_LINK.label}
+                      </a>
                       <a
                         href={GUIDE_ATTRIBUTION.follow.href}
                         target="_blank"

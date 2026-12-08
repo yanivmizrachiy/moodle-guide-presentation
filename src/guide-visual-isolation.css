@@ -101,6 +101,31 @@
   outline-offset: 3px !important;
 }
 
+/* The booklet card (REQ-SITES-005): the same soft-glass language at card
+ * size, so on the tasks slide it reads as the one prominent way to the
+ * booklet „מה צריך לעשות במודל?”. More specific than the CTA rules above and
+ * the phone rule below, so it keeps its size on every screen. */
+[data-guide-shell="premium-presentation"] article:not([data-cover]) a.gb-booklet-card[target="_blank"]:not([data-inline-link]) {
+  display: flex !important;
+  width: 100% !important;
+  min-height: 64px !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 0.75rem !important;
+  padding: 0.85rem 1.25rem !important;
+  border-color: rgba(31, 79, 191, 0.42) !important;
+  border-radius: 16px !important;
+  color: var(--gb-navy, #15336b) !important;
+  font-size: clamp(1.05rem, 2.6vw, 1.25rem) !important;
+  line-height: 1.35 !important;
+  text-decoration: none !important;
+}
+
+[data-guide-shell="premium-presentation"] article:not([data-cover]) a.gb-booklet-card[target="_blank"]:not([data-inline-link]) svg {
+  width: 1.35rem !important;
+  height: 1.35rem !important;
+}
+
 [data-guide-shell="premium-presentation"] button,
 [data-guide-shell="premium-presentation"] a {
   -webkit-tap-highlight-color: transparent;

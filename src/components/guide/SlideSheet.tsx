@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronLeft, ChevronsDown, Copy, ExternalLink, Facebook, List, ToggleRight } from 'lucide-react';
+import { BookOpen, Check, ChevronLeft, ChevronsDown, Copy, ExternalLink, Facebook, List, ToggleRight } from 'lucide-react';
 import { EditModeDependentGroup } from '@/components/guide/EditModeDependentGroup';
 import { ChoiceOptions } from '@/components/guide/ChoiceOptions';
 import { EditModeToggle } from '@/components/guide/EditModeToggle';
@@ -8,6 +8,7 @@ import { TwoPathBranch } from '@/components/guide/TwoPathBranch';
 import { ScreenshotCard, type LightboxState } from '@/components/guide/screenshots';
 import { cn } from '@/lib/utils';
 import {
+  BOOKLET_LINK,
   EDIT_MODE_DEPENDENCY_LABEL,
   GUIDE_ATTRIBUTION,
   type GuideSlide,
@@ -180,6 +181,16 @@ export function SlideBody({
             ))}
           </ul>
         </section>
+      )}
+
+      {slide.bookletCard && (
+        // The booklet is its own site with its own permanent link: the guide
+        // opens it in a new tab, never copies or frames it (REQ-SITES-005).
+        <a href={BOOKLET_LINK.href} target="_blank" rel="noopener noreferrer" className="gb-booklet-card">
+          <BookOpen aria-hidden="true" />
+          <span>{BOOKLET_LINK.label}</span>
+          <ExternalLink aria-hidden="true" />
+        </a>
       )}
 
       {slide.indexCards && slide.indexCards.length > 0 && (
