@@ -2,30 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Moodle Guide Presentation — Hebrew RTL design tokens.
-   Token values are bare HSL channels because tailwind.config.cjs wraps each in
-   hsl(). Raw hex stays where these tokens cannot reach: the SVG hotspot mark
-   (screenshots.tsx), the error-boundary fallback (main.tsx, which must not
-   depend on the styling pipeline), the booklet tokens in guide-booklet.css and
-   the scoped --guide-* variables in guide-visual-isolation.css.
-   Only tokens that the presentation actually uses live here. */
+/* Moodle Guide Presentation — Tailwind base only.
+   The palette, the type and the sheets live in guide-booklet.css (SSOT.md,
+   REQ-DESIGN-001); guide-visual-isolation.css holds the requirement-bearing
+   rules. Here only Tailwind's neutral border tone, which every element inherits. */
 
 @layer base {
   :root {
-    /* Surface */
-    --background: 220 30% 98%;
-    --foreground: 222 30% 12%;
-
-    /* Primary — confident teal-blue (Moodle-aligned) */
-    --primary: 199 89% 38%;
-    --primary-foreground: 0 0% 100%;
-
-    --accent: 199 90% 95%;
-    --accent-foreground: 199 89% 28%;
-
     --border: 220 18% 90%;
-
-    --radius: 0.75rem;
   }
 }
 
@@ -39,7 +23,7 @@
   }
 
   body {
-    @apply bg-background font-sans text-foreground antialiased;
+    @apply antialiased;
   }
 
   h1, h2, h3, h4, h5, h6 {

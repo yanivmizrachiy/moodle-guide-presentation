@@ -11,7 +11,7 @@
 //
 // The launch-time deviceScaleFactor below is ignored by the persistent context's
 // first tab — the tab steps.mjs drives. A real 2x capture must go through
-// steps.mjs: {"dsf":2} then {"cdpshot":file}, then {"dsf":0} (SSOT.md rule 13).
+// steps.mjs: {"dsf":2} then {"cdpshot":file}, then {"dsf":0} (SSOT.md rule 12).
 import { chromium } from 'playwright';
 import os from 'node:os';
 import path from 'node:path';

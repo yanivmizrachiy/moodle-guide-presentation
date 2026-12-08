@@ -40,12 +40,32 @@ jobs:
       - name: Ensure check did not mutate tracked source
         run: git diff --exit-code
 
+  # The deploy gate's own browser run (pages.yml build job: real Chromium on
+  # ubuntu-22.04, npm run test:e2e), so a Linux-only failure shows on the PR
+  # instead of first blocking a deploy from main.
+  e2e-linux:
+    runs-on: ubuntu-22.04
+    needs: check
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Ensure browser tests did not mutate tracked source
+        run: git diff --exit-code
+
   # The broad browser gate: the full Playwright suite described in
   # playwright.config.ts.
   # This job intentionally runs on Windows because the committed visual
   # baselines are win32 snapshots; on Ubuntu those tests are deliberately skipped.
+  # Same image as the deploy gate's visual job (pages.yml), so a baseline that
+  # passes here passes there.
   browser:
-    runs-on: windows-latest
+    runs-on: windows-2025-vs2026
     needs: check
     steps:
       - uses: actions/checkout@v7

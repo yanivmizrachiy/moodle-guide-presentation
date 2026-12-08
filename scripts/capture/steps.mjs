@@ -9,7 +9,7 @@
 // driver to the first tab whose URL contains the substring (the user may open
 // extra tabs himself). CDP_PORT selects the browser (9223 teacher default).
 //
-// Capture quality (SSOT.md rule 13): use {"dsf":2} then {"cdpshot":file} for
+// Capture quality (SSOT.md rule 12): use {"dsf":2} then {"cdpshot":file} for
 // real 3200x1800 captures, and {"dsf":0} afterwards. The persistent context
 // ignores launch-time deviceScaleFactor on its first tab, and page.screenshot
 // overrides emulation with Playwright's own (1x) metrics — so the working

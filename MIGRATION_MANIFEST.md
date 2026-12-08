@@ -10,7 +10,7 @@
 - `src/data/guideDeck.ts` — מקור אמת יחיד לתוכן, סדר וסטטוס השקפים.
 - `src/data/guideHotspots.ts` — מקור אמת יחיד ל-hotspots מאומתים.
 - `src/pages/Guide.tsx` — renderer וממשק המצגת.
-- `src/components/ui/button.tsx`
+- `src/components/ui/button.tsx` (הוסר מאוחר יותר, ב-`9d87954`)
 - `src/lib/utils.ts`
 - `src/index.css`
 - `src/guide-visual-isolation.css`
@@ -28,7 +28,7 @@
 ## גבולות
 
 לא מועברים ולא מתווספים לריפו הזה:
-Teacher Hub, LTI, Supabase, Render backend, תלמידים, ציונים או נתוני משתמשים.
+Teacher Hub, LTI, Supabase, Render backend, תלמידים, ציונים או נתוני משתמשים. (האנליטיקה האנונימית ב-Neon מותרת מאז החלטת הבעלים מ-16.09.2026; ראו REQ-ANALYTICS ב-`SSOT.md`.)
 
 ## כלל מעבר
 
