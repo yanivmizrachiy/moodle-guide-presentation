@@ -2,7 +2,7 @@
 // original captures (jpg/jpeg/png) in public/guide/screenshots.
 // Originals are never modified; they are the archival source of truth.
 //
-// Quality-first pipeline for text-heavy Hebrew UI screenshots (SSOT.md rule 13):
+// Quality-first pipeline for text-heavy Hebrew UI screenshots (SSOT.md rule 12):
 //   downscale to max 3200px wide only when larger (Lanczos3, never enlarged)
 //   -> mild sharpen -> AVIF q80 / WebP q88. Small legacy originals pass through
 //   at native size; full-res 3200px captures keep their detail for the lightbox

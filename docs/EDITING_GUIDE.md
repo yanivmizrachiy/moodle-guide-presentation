@@ -23,7 +23,7 @@ Find a slide: search its `id:` in `guideDeck.ts` (e.g. `id: 'edit-mode'`).
 ## Common edits
 
 - **Change a slide's wording** — edit its `title`/`summary`/`steps`/`flow[].text`/
-  `points` in `guideDeck.ts`. Owner-authored text only (SSOT rule 11). A click step
+  `points` in `guideDeck.ts`. Owner-authored text only (SSOT rule 10). A click step
   is phrased with the word „הכפתור" and the exact button name in quotes; a result
   step says what the screen does (it opens / it appears), never „רואים…"
   (REQ-GUIDE-001/009).
@@ -43,7 +43,7 @@ Find a slide: search its `id:` in `guideDeck.ts` (e.g. `id: 'edit-mode'`).
   `{ src: 'NN-name.png', caption: '…' }` on a slide, and add a manifest row.
   Naming: `^\d{2,3}-[a-z0-9-]+`. A capture whose clicked control is not legible
   (low resolution, blur, a narrow crop) is weak evidence — re-shoot it at full
-  resolution instead of enlarging the old file (SSOT rule 13).
+  resolution instead of enlarging the old file (SSOT rule 12).
 - **Add a hotspot** — first add `{ id, label, x, y, width, height }` (percent) under
   the screenshot's stem in `guideHotspots.ts`. This only defines a verified target;
   it never displays automatically. To show the red focus in a specific screenshot

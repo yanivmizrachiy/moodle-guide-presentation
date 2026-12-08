@@ -86,7 +86,7 @@ export type GuideSlide = {
   /** Small chapter label above the title. Optional — a slide may stand on its title alone. */
   eyebrow?: string;
   title: string;
-  /** Optional: slide text exists only when the owner dictated it (SSOT.md rules 11-12). */
+  /** Optional: slide text exists only when the owner dictated it (SSOT.md rules 10-11). */
   summary?: string;
   steps?: string[];
   /** Vertical numbered action sequence; replaces steps+screenshots when set. */

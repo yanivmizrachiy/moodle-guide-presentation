@@ -197,7 +197,7 @@ describe('links', () => {
   });
 });
 
-describe('display quality (SSOT rule 14)', () => {
+describe('display quality (SSOT rule 13)', () => {
   it('screenshots never sit on a permanently promoted or stretched layer', () => {
     const isolationCss = readFileSync(join(root, 'src/guide-visual-isolation.css'), 'utf8');
     const bookletCss = readFileSync(join(root, 'src/guide-booklet.css'), 'utf8');
@@ -640,7 +640,7 @@ describe('no demo in code, UI or identifiers (REQ-STABILITY-008)', () => {
 });
 
 describe('REQ-GUIDE-010: the word „אשף” never appears in displayed guide text (REQ-STABILITY-005)', () => {
-  // SSOT rule 24 bans the word „אשף” in ANY text shown in the guide — a screen is
+  // REQ-GUIDE-010 (SSOT rule 24) bans the word „אשף” in ANY text shown in the guide — a screen is
   // named by its own name instead. Only DISPLAYED strings are gathered; screenshot
   // filename stems (`screenshot.src`) legitimately use the English "wizard" and are
   // never shown to a teacher, so they are deliberately excluded.

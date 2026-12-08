@@ -9,8 +9,9 @@
  * training document with chapters, a chapter rail and full-width screenshots.
  *
  * Everything is a plain class (gb-*) on markup the guide renders itself — no
- * overrides of utility classes, no !important beyond the canonical CTA rule in
- * guide-visual-isolation.css.
+ * overrides of utility classes, and !important only in the print rules. The
+ * requirement-bearing rules (the soft-glass CTA, the cover fit, the red mark,
+ * the reduced-motion safety net) live in guide-visual-isolation.css.
  * ========================================================================== */
 
 /* Self-hosted fonts, the same files the guide shipped inside its theme before:
@@ -118,10 +119,10 @@ body {
   padding-right: env(safe-area-inset-right, 0px);
 }
 
+/* the tap highlight is cleared for every button and link in guide-visual-isolation.css */
 .gb-app button {
   font: inherit;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .gb-app button:disabled {

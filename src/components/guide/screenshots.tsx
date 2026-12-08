@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { Expand } from 'lucide-react';
 import screenshotSizes from 'virtual:guide-screenshot-sizes';
-import type { GuideScreenshot, GuideSlide } from '@/data/guideDeck';
+import type { GuideScreenshot } from '@/data/guideDeck';
 import { getVisibleGuideHotspots } from '@/data/hotspotPolicy';
 
 /** The one thing a failed capture says, in the card and in the lightbox alike. */

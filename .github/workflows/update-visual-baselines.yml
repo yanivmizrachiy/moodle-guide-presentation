@@ -1,14 +1,18 @@
-# Deliberate, owner-triggered generation of the Linux visual baselines.
-# The gate never blesses its own snapshots: this workflow only uploads the
-# rendered baselines as an artifact for review and an explicit commit.
-name: Update visual baselines (linux)
+# Deliberate, owner-triggered generation of the win32 visual baselines: the
+# platform both visual gates compare against (ci.yml browser, pages.yml visual),
+# on the same Windows image. The gate never blesses its own snapshots: this
+# workflow only uploads the rendered baselines as an artifact for review and an
+# explicit commit.
+name: Update visual baselines (win32)
 
 on:
   workflow_dispatch:
 
 jobs:
   baselines:
-    runs-on: ubuntu-latest
+    runs-on: windows-2025-vs2026
+    env:
+      UPDATE_SNAPSHOTS: '1'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -16,10 +20,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: UPDATE_SNAPSHOTS=1 npx playwright test tests/e2e/visual.spec.ts --update-snapshots
+      - run: npx playwright install chromium
+      - run: npx playwright test tests/e2e/visual.spec.ts --update-snapshots
       - uses: actions/upload-artifact@v7
         with:
-          name: visual-baselines-linux
+          name: visual-baselines-win32
           path: tests/e2e/visual.spec.ts-snapshots
           retention-days: 14
