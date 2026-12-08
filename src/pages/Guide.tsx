@@ -71,6 +71,12 @@ const CHAPTER_STARTS = new Map<string, ChapterStart>(
 /** Where the reader counts as "on" a sheet: the sheet crossing 35% of the screen height. */
 const READING_LINE = 0.35;
 
+/**
+ * How long a jump keeps the page fading out before it moves: the fade-out of
+ * `.gb-doc[data-jumping]` in guide-booklet.css (0.22 s) plus a frame.
+ */
+const JUMP_FADE_OUT_MS = 240;
+
 function slideParam(): string | null {
   return new URLSearchParams(window.location.search).get('slide');
 }
@@ -134,12 +140,10 @@ export default function Guide() {
   // After a jump the sheet jumped to stays current until the reader moves the page
   // (near the end of the guide a sheet cannot scroll all the way to the top).
   const heldRef = useRef<{ index: number; scrollY: number } | null>(null);
-  // Every move supersedes one still under way. Its pending fade, glide end and
-  // focus check this count first, so an abandoned jump can never land after a
-  // newer move (browser Back, or a key pressed while a jump fades).
+  // Every move supersedes one still under way. Its pending fade and focus
+  // check this count first, so an abandoned jump can never land after a newer
+  // move (browser Back, or a key pressed while a jump fades).
   const moveSeqRef = useRef(0);
-  // A distant jump is fading out and has not moved the page yet.
-  const fadingRef = useRef(false);
   const reducedMotionRef = useRef(reducedMotion);
   reducedMotionRef.current = reducedMotion;
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -189,13 +193,8 @@ export default function Guide() {
       if (!sheet) return;
       const move = ++moveSeqRef.current;
       const isLatest = () => move === moveSeqRef.current;
-      // A jump still fading out has not moved the page, so the page is nowhere
-      // near the sheet that jump was heading to: this move goes the far way too.
-      const interruptsFade = fadingRef.current;
-      fadingRef.current = false;
       const doc = docRef.current;
       if (doc) delete doc.dataset.jumping;
-      const distance = interruptsFade ? Infinity : Math.abs(index - currentRef.current);
       currentRef.current = index;
       setCurrentIndex(index);
       movingRef.current = true;
@@ -219,32 +218,17 @@ export default function Guide() {
         return;
       }
 
-      if (distance <= 1) {
-        // The next or previous sheet: glide there.
-        window.scrollTo({ top: targetScrollTop(index), behavior: 'smooth' });
-        let done = false;
-        const finish = () => {
-          if (done) return;
-          done = true;
-          window.removeEventListener('scrollend', finish);
-          settle();
-        };
-        window.addEventListener('scrollend', finish, { once: true });
-        window.setTimeout(finish, 1100);
-        return;
-      }
-
-      // Far away: a soft fade, an instant move, and a fade back in — no long
-      // blur of every sheet in between (the booklet moves the same way).
+      // Every move the reader asks for, to the next sheet or a far one, is a
+      // calm fade as in the booklet: the page fades out, moves while unseen and
+      // opens again softly. It never scrolls through the sheets on the way
+      // (owner decision, 08.12.2026; SSOT REQ-PRESENTATION-008 (ה)).
       if (doc) doc.dataset.jumping = 'true';
-      fadingRef.current = true;
       window.setTimeout(() => {
         if (!isLatest()) return;
-        fadingRef.current = false;
         window.scrollTo({ top: targetScrollTop(index), behavior: 'instant' });
         if (doc) delete doc.dataset.jumping;
         settle();
-      }, 170);
+      }, JUMP_FADE_OUT_MS);
     },
     [targetScrollTop]
   );

@@ -122,8 +122,8 @@ test.describe('navigation', () => {
     await expectAtReadingLine(page, 'open-space-start');
   });
 
-  // With motion on, a jump to a distant sheet fades the page out for a moment
-  // before it moves. A newer move made inside that moment wins: the abandoned
+  // With motion on, every jump fades the page out for a moment before it
+  // moves. A newer move made inside that moment wins: the abandoned
   // jump may not land afterwards and leave the page on one sheet while the
   // address and the chapter indicator name another.
   async function startDistantJump(page: Page) {
@@ -135,7 +135,7 @@ test.describe('navigation', () => {
     return page.getByRole('button', { name: 'מה ניתן לעשות במצב עריכה?' });
   }
 
-  /** Long enough for an abandoned jump's fade (170 ms) to have fired. */
+  /** Long enough for an abandoned jump's fade (240 ms) to have fired. */
   const settleTime = 600;
 
   test('browser back during a distant jump stays where the reader was', async ({ page }) => {
@@ -171,6 +171,38 @@ test.describe('navigation', () => {
     await expect(page.locator('.gb-where-title')).toHaveText(target.title);
     await expect(page.locator('.gb-doc')).not.toHaveAttribute('data-jumping', 'true');
     await expect(sheet(page, target.id)).toBeFocused();
+  });
+
+  // Owner decision 08.12.2026: the next sheet is reached by the same calm fade
+  // as a far one. The page never runs through a scroll on the way: it moves
+  // once, while faded out, from where the reader was to the sheet asked for.
+  test('the next sheet is reached by a calm fade, never a running scroll', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('./?slide=open-space-start');
+    await expectAtReadingLine(page, 'open-space-start');
+
+    const run = await page.evaluate(async () => {
+      const doc = document.querySelector('.gb-doc')!;
+      const positions = [window.scrollY];
+      const onScroll = () => positions.push(window.scrollY);
+      window.addEventListener('scroll', onScroll, { passive: true });
+      document.querySelector<HTMLButtonElement>('nav.gb-pager button[aria-label="לשקף הבא"]')!.click();
+      const fadedOut = doc.getAttribute('data-jumping') === 'true';
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      window.removeEventListener('scroll', onScroll);
+      return { positions, fadedOut };
+    });
+
+    const index = PUBLISHED_GUIDE_SLIDES.findIndex((item) => item.id === 'open-space-start');
+    const target = PUBLISHED_GUIDE_SLIDES[index + 1];
+    const start = run.positions[0];
+    const end = run.positions[run.positions.length - 1];
+    expect(run.fadedOut).toBe(true);
+    expect(end).toBeGreaterThan(start);
+    expect(run.positions.filter((y) => y !== start && y !== end)).toEqual([]);
+    await expect(page).toHaveURL(new RegExp(`slide=${target.id}(&|$)`));
+    await expectAtReadingLine(page, target.id);
+    await expect(page.locator('.gb-doc')).not.toHaveAttribute('data-jumping', 'true');
   });
 
   // The side rail on wide screens names the chapter being read and the sheet
