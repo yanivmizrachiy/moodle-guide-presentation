@@ -137,6 +137,20 @@ export default function Guide() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const sheetsRef = useRef<HTMLElement[]>([]);
   const currentRef = useRef(currentIndex);
+  // The guide opens at its cover alone (REQ-PRESENTATION-001): until the reader
+  // moves into the guide — a slide chosen from the contents or from search, a key,
+  // a swipe — the document is the cover and nothing else: it cannot scroll and no
+  // part of the next sheet is on the screen. A deep link opens the guide at once.
+  const [gated, setGated] = useState(() => indexFromUrl() === 0);
+  const gatedRef = useRef(gated);
+  const openGate = useCallback((index: number) => {
+    // Going to the cover itself leaves the gate as it is.
+    if (index === 0 || !gatedRef.current) return;
+    gatedRef.current = false;
+    // On the element, now: the jump that follows measures the sheets in the same breath.
+    docRef.current?.removeAttribute('data-gate');
+    setGated(false);
+  }, []);
   // While a jump is moving the page, reading-along must not rewrite the address.
   const movingRef = useRef(false);
   // After a jump the sheet jumped to stays current until the reader moves the page
@@ -215,6 +229,7 @@ export default function Guide() {
       };
 
       if (kind !== 'jump' || reducedMotionRef.current) {
+        openGate(index);
         window.scrollTo({ top: targetScrollTop(index), behavior: 'instant' });
         settle();
         return;
@@ -227,12 +242,14 @@ export default function Guide() {
       if (doc) doc.dataset.jumping = 'true';
       window.setTimeout(() => {
         if (!isLatest()) return;
+        // Opened while the page is faded out, so the sheets never flash in below the cover.
+        openGate(index);
         window.scrollTo({ top: targetScrollTop(index), behavior: 'instant' });
         if (doc) delete doc.dataset.jumping;
         settle();
       }, JUMP_FADE_OUT_MS);
     },
-    [targetScrollTop]
+    [openGate, targetScrollTop]
   );
 
   const announce = useCallback((index: number) => {
@@ -325,7 +342,8 @@ export default function Guide() {
     let frame = 0;
     const update = () => {
       frame = 0;
-      if (movingRef.current) return;
+      // Behind the gate there is only the cover: the sheets are not laid out.
+      if (movingRef.current || gatedRef.current) return;
       const held = heldRef.current;
       if (held && Math.abs(window.scrollY - held.scrollY) < 2) return;
       heldRef.current = null;
@@ -708,6 +726,7 @@ export default function Guide() {
           <main
             ref={docRef}
             className="gb-doc"
+            data-gate={gated ? 'closed' : undefined}
             onTouchStart={(event) => {
               const touch = event.touches[0];
               touchStart.current = event.touches.length === 1 && touch ? { x: touch.clientX, y: touch.clientY } : null;

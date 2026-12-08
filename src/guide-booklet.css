@@ -410,10 +410,13 @@ body {
 
 /* ---------- the document of sheets ---------- */
 .gb-doc {
+  /* the margin of the desk between the top bar and the first page (phones: none,
+   * the page is edge to edge) */
+  --doc-gap: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: calc(var(--gb-top) + 16px) 0 calc(104px + env(safe-area-inset-bottom, 0px));
+  padding: calc(var(--gb-top) + var(--doc-gap)) 0 calc(104px + env(safe-area-inset-bottom, 0px));
   /* the page opens softly on load; after a jump it opens again from a slight blur, as in the booklet */
   animation: gb-doc-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   transition:
@@ -441,6 +444,18 @@ body {
   }
 }
 
+/* The guide opens at its cover alone (REQ-PRESENTATION-001, owner decision
+ * 08.12.2026): until the reader moves into the guide the document is the cover
+ * and nothing else — it cannot scroll, and no part of the next sheet is on the
+ * screen. Guide.tsx lifts the gate (removes data-gate) when a slide is chosen. */
+.gb-doc[data-gate='closed'] {
+  padding-bottom: var(--doc-gap);
+}
+
+.gb-doc[data-gate='closed'] > .gb-sheet:not(.gb-cover) {
+  display: none;
+}
+
 .gb-sheet {
   --pt: clamp(28px, 4vw, 52px);
   --px: clamp(18px, 5vw, 64px);
@@ -466,7 +481,7 @@ body {
 /* phones: sheets edge to edge with slim margins, so every capture gets the full width */
 @media (max-width: 599px) {
   .gb-doc {
-    padding-top: var(--gb-top);
+    --doc-gap: 0px;
   }
 
   .gb-sheet {
@@ -1204,28 +1219,26 @@ body {
 }
 
 /* ---------- cover ---------- */
+/* One whole screen: the page fills what the top bar leaves, with the desk's
+ * margin above and below it, so the frame is closed and in view the moment the
+ * guide opens (owner decision 08.12.2026). Once the guide is open the paper runs
+ * on 32px below the fold — the frame stays where it is — so that coming back to
+ * the cover never shows the next sheet's seam or shadow at the bottom edge. */
 .gb-sheet.gb-cover {
-  /* the cover starts one margin below the top bar, like every sheet (see .gb-doc) … */
-  --cover-gap: 16px;
-  /* … and runs one margin of paper below the fold, so that nothing of the next
-   * sheet — its seam or its shadow — shows before the reader scrolls or presses
-   * „התחל” (owner decision 08.12.2026). The content is laid out above that margin. */
-  --cover-tail: 16px;
+  --cover-pad: clamp(12px, 2.6svh, 28px);
+  --cover-extra: 32px;
   display: flex;
-  min-height: calc(100vh - var(--gb-top) - var(--cover-gap) + var(--cover-tail));
-  min-height: calc(100svh - var(--gb-top) - var(--cover-gap) + var(--cover-tail));
+  min-height: calc(100vh - var(--gb-top) - 2 * var(--doc-gap) + var(--cover-extra));
+  min-height: calc(100svh - var(--gb-top) - 2 * var(--doc-gap) + var(--cover-extra));
   flex-direction: column;
-  padding: clamp(12px, 2.6svh, 28px) clamp(12px, 3.5vw, 44px) 0;
+  padding: var(--cover-pad) clamp(12px, 3.5vw, 44px) calc(var(--cover-pad) + var(--cover-extra));
 }
 
-/* phones: the document gives the cover no margin above it, so none is subtracted */
-@media (max-width: 599px) {
-  .gb-sheet.gb-cover {
-    --cover-gap: 0px;
-  }
+.gb-doc[data-gate='closed'] > .gb-sheet.gb-cover {
+  --cover-extra: 0px;
 }
 
-/* The booklet's cover frame: a fine navy line on three sides, open at the bottom. */
+/* The booklet's cover frame: a fine navy line, closed on all four sides. */
 .gb-cover-frame {
   position: relative;
   display: flex;
@@ -1233,9 +1246,8 @@ body {
   flex-direction: column;
   align-items: center;
   gap: clamp(10px, 2.6svh, 30px);
-  padding: clamp(12px, 2.6svh, 30px) clamp(10px, 3vw, 32px) calc(clamp(6px, 1.4svh, 14px) + var(--cover-tail));
+  padding: clamp(12px, 2.6svh, 30px) clamp(10px, 3vw, 32px);
   border: 1.5px solid var(--gb-navy);
-  border-bottom: 0;
   text-align: center;
 }
 
@@ -1362,23 +1374,6 @@ body {
 .gb-start svg {
   width: 22px;
   height: 22px;
-}
-
-.gb-cover-cue {
-  width: 34px;
-  height: 34px;
-  color: var(--gb-royal);
-  animation: gb-cue 2.6s ease-in-out infinite;
-}
-
-@keyframes gb-cue {
-  0%,
-  100% {
-    opacity: 0.4;
-  }
-  50% {
-    opacity: 1;
-  }
 }
 
 /* ---------- bottom pager ---------- */
@@ -2131,9 +2126,13 @@ body {
   .gb-pager,
   .gb-overlay,
   .gb-lightbox-overlay,
-  .gb-cover-cue,
   .gb-shot-hint {
     display: none !important;
+  }
+
+  /* paper has no gate: print every sheet */
+  .gb-doc[data-gate='closed'] > .gb-sheet:not(.gb-cover) {
+    display: block;
   }
 
   .gb-doc {
@@ -2183,8 +2182,7 @@ body {
   }
 
   .gb-doc,
-  .gb-cover-logo img,
-  .gb-cover-cue {
+  .gb-cover-logo img {
     animation: none;
   }
 }
