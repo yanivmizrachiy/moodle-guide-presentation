@@ -6,9 +6,10 @@ import { PUBLISHED_GUIDE_SLIDES } from '../../src/data/guideDeck';
 // holds the presentation-viewport invariants of SSOT.md for that model:
 //
 // REQ-PRESENTATION-001  the cover, the first sheet, is as wide as every other
-//                       sheet, fills the first screen and fits it whole, and
-//                       nothing of the next sheet shows before the reader moves
-//                       on (owner decision 08.12.2026).
+//                       sheet and is one whole screen: its frame is closed and
+//                       in view the moment the guide opens, nothing scrolls and
+//                       nothing of the next sheet shows until the reader moves
+//                       into the guide (owner decision 08.12.2026).
 // REQ-PRESENTATION-002  a content sheet is an A4 page that grows with what it
 //                       teaches (owner decision 08.12.2026); the document
 //                       scrolls, a sheet never scrolls inside itself and is
@@ -37,22 +38,36 @@ const WIDE_WIDTHS = [768, 1024, 1280, 1440, 1920];
 
 const CONTENT_SHEETS = PUBLISHED_GUIDE_SLIDES.filter((item) => !item.cover);
 
-// A sheet casts its shadow about 10px above its own top edge, so the next sheet
-// is out of the first screen only when its top lies at least this far below it.
-const NEXT_SHEET_SHADOW_REACH = 12;
+/**
+ * What the first screen shows of the cover: the whole closed frame, the whole
+ * page, no way to scroll, and none of the sheets behind the gate.
+ */
+async function expectWholeCover(page: Page, size: string) {
+  const cover = page.locator('article[data-cover="true"]');
+  const frame = cover.locator('.gb-cover-frame');
+  await expect(frame, `${size}: the whole frame is on the first screen`).toBeInViewport({ ratio: 1 });
+  await expect(cover.getByRole('heading', { level: 1 }), `${size}: title`).toBeInViewport({ ratio: 1 });
+  await expect(cover.getByRole('button', { name: 'התחל', exact: true }), `${size}: התחל`).toBeInViewport({ ratio: 1 });
+  await expect(cover.getByRole('link'), `${size}: follow link`).toBeInViewport({ ratio: 1 });
 
-/** The first screen's view of the cover and of the sheet that follows it. */
-async function coverAndNextSheet(page: Page) {
-  return page.locator('article[data-slide-id]').evaluateAll((sheets) => {
-    const [cover, next] = sheets.slice(0, 2).map((sheet) => sheet.getBoundingClientRect());
+  const metrics = await page.evaluate(() => {
+    const root = document.scrollingElement ?? document.documentElement;
+    const frameStyle = getComputedStyle(document.querySelector('.gb-cover-frame') as HTMLElement);
+    const behindTheGate = [...document.querySelectorAll<HTMLElement>('article[data-slide-id]:not([data-cover])')];
     return {
+      scrollHeight: root.scrollHeight,
       viewportHeight: window.innerHeight,
-      coverWidth: cover.width,
-      coverBottom: cover.bottom,
-      nextWidth: next.width,
-      nextTop: next.top,
+      scrollY: window.scrollY,
+      closedFrame: ['Top', 'Right', 'Bottom', 'Left'].every((side) => parseFloat(frameStyle[`border${side}Width` as 'borderTopWidth']) > 0),
+      gate: document.querySelector('main.gb-doc')?.getAttribute('data-gate'),
+      sheetsShown: behindTheGate.filter((sheet) => sheet.getBoundingClientRect().height > 0).length,
     };
   });
+  expect(metrics.scrollY, `${size}: the guide must open at its cover`).toBe(0);
+  expect(metrics.gate, `${size}: the gate is closed on the cover`).toBe('closed');
+  expect(metrics.closedFrame, `${size}: the frame is closed on all four sides`).toBe(true);
+  expect(metrics.scrollHeight, `${size}: the cover page scrolls before the guide is entered`).toBeLessThanOrEqual(metrics.viewportHeight + 1);
+  expect(metrics.sheetsShown, `${size}: part of the next sheets is on the page behind the gate`).toBe(0);
 }
 
 async function settleFonts(page: Page) {
@@ -113,11 +128,9 @@ test('the cover fills the first screen and fits it whole', async ({ page }, test
     await expect(cover).toBeVisible();
     const size = `${viewport.width}x${viewport.height}`;
 
-    // Everything the cover says and offers is on the first screen, whole.
-    await expect(cover.getByRole('heading', { level: 1 }), `${size}: title`).toBeInViewport({ ratio: 1 });
-    await expect(cover.getByRole('button', { name: 'התחל', exact: true }), `${size}: התחל`).toBeInViewport({ ratio: 1 });
-    await expect(cover.getByRole('link'), `${size}: follow link`).toBeInViewport({ ratio: 1 });
-    await expect(cover.locator('.gb-cover-cue'), `${size}: scroll cue`).toBeInViewport({ ratio: 1 });
+    // Everything the cover says and offers is on the first screen, whole, in a
+    // closed frame, and the page cannot scroll.
+    await expectWholeCover(page, size);
 
     const metrics = await cover.evaluate((element) => {
       const article = element as HTMLElement;
@@ -138,14 +151,9 @@ test('the cover fills the first screen and fits it whole', async ({ page }, test
 
     expect(metrics.scrollY, `${size}: the guide must open at its cover`).toBe(0);
     expect(metrics.top, `${size}: cover starts above the screen`).toBeGreaterThanOrEqual(0);
-    // The cover fills the first screen and runs one margin of paper below it —
-    // no further, so it never grows into a second screen of its own.
-    expect(metrics.bottom, `${size}: the cover must reach the bottom of the first screen`).toBeGreaterThanOrEqual(metrics.viewportHeight);
-    expect(metrics.bottom, `${size}: the cover runs far below the first screen`).toBeLessThanOrEqual(metrics.viewportHeight + 24);
-    // It is as wide as every other sheet, and nothing of the next one shows.
-    const sheets = await coverAndNextSheet(page);
-    expect(Math.abs(sheets.coverWidth - sheets.nextWidth), `${size}: the cover is not as wide as the other sheets`).toBeLessThanOrEqual(1);
-    expect(sheets.nextTop, `${size}: the next sheet shows on the first screen`).toBeGreaterThanOrEqual(sheets.viewportHeight + NEXT_SHEET_SHADOW_REACH);
+    // The page fills the first screen, margin to margin, and not a pixel more.
+    expect(metrics.bottom, `${size}: the cover page is cut off by the first screen`).toBeLessThanOrEqual(metrics.viewportHeight);
+    expect(metrics.bottom, `${size}: the cover page does not reach the bottom margin`).toBeGreaterThanOrEqual(metrics.viewportHeight - 24);
     // The cover never scrolls inside itself and nothing in it is clipped away.
     expect(metrics.overflowY, `${size}: the cover must not be a scroll area`).toBe('visible');
     expect(metrics.scrollHeight, `${size}: cover content overflowed vertically`).toBeLessThanOrEqual(metrics.clientHeight + 1);
@@ -158,8 +166,11 @@ test('a sheet never scrolls inside itself and every sheet renders in deck order'
 
   for (const viewport of [{ width: 1280, height: 640 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(viewport);
-    await page.goto('./');
+    // The cover alone is laid out behind its gate; a deep link opens the guide
+    // at once, and from the top of the document every sheet is there to measure.
+    await page.goto(`./?slide=${CONTENT_SHEETS[0].id}`);
     await settleFonts(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
 
     const order = await page.locator('article[data-slide-id]').evaluateAll((elements) =>
       elements.map((element) => (element as HTMLElement).dataset.slideId)
@@ -306,11 +317,8 @@ test('the cover carries no navigation controls', async ({ page }) => {
   // The way in and out of fullscreen stays on the cover too (REQ-PRESENTATION-004).
   await expect(page.getByRole('button', { name: /מסך מלא/ })).toBeVisible();
 
-  // Reading on past the cover brings the full navigation in.
-  await page.locator(`article[data-slide-id="${CONTENT_SHEETS[0].id}"]`).evaluate((element) => {
-    const bar = document.querySelector('header.gb-topbar')?.getBoundingClientRect().bottom ?? 0;
-    window.scrollBy(0, element.getBoundingClientRect().top - bar);
-  });
+  // Moving on from the cover brings the full navigation in.
+  await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('button', { name: 'תוכן העניינים', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'לשקף הבא', exact: true })).toBeVisible();
 
@@ -354,7 +362,7 @@ test('every control a thumb reaches is at least 44px on a phone', async ({ page 
   }
 });
 
-test('on a phone the cover is edge to edge and the next sheet stays below the first screen', async ({ page }, testInfo) => {
+test('on a phone the cover is one whole screen, edge to edge, that does not scroll', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'Phone invariant is exercised by the mobile project.');
 
   for (const viewport of [
@@ -368,15 +376,49 @@ test('on a phone the cover is edge to edge and the next sheet stays below the fi
     await settleFonts(page);
 
     const size = `${viewport.width}x${viewport.height}`;
-    const cover = page.locator('article[data-cover="true"]');
-    await expect(cover.getByRole('button', { name: 'התחל', exact: true }), `${size}: התחל`).toBeInViewport({ ratio: 1 });
-    await expect(cover.locator('.gb-cover-cue'), `${size}: scroll cue`).toBeInViewport({ ratio: 1 });
-
-    const sheets = await coverAndNextSheet(page);
-    expect(Math.abs(sheets.coverWidth - sheets.nextWidth), `${size}: the cover is not as wide as the other sheets`).toBeLessThanOrEqual(1);
-    expect(sheets.coverWidth, `${size}: the cover is not edge to edge`).toBeGreaterThanOrEqual(viewport.width - 1);
-    expect(sheets.nextTop, `${size}: the next sheet shows on the first screen`).toBeGreaterThanOrEqual(sheets.viewportHeight + NEXT_SHEET_SHADOW_REACH);
+    await expectWholeCover(page, size);
+    const width = await page.locator('article[data-cover="true"]').evaluate((element) => element.getBoundingClientRect().width);
+    expect(width, `${size}: the cover is not edge to edge`).toBeGreaterThanOrEqual(viewport.width - 1);
   }
+});
+
+test('the guide opens at its cover alone; moving into the guide lifts the gate', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'The gate is exercised by the desktop project.');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./');
+  await settleFonts(page);
+  await expectWholeCover(page, '1440x900');
+
+  // Nothing the reader does with the wheel or the keyboard scrolls it.
+  await page.mouse.move(700, 450);
+  await page.mouse.wheel(0, 1200);
+  await page.keyboard.press('PageDown');
+  await page.keyboard.press('End');
+  await page.waitForTimeout(250);
+  expect(await page.evaluate(() => window.scrollY), 'the wheel and the keys must not scroll the cover').toBe(0);
+
+  // Search leads in, as „התחל” does: a chosen slide lifts the gate and the
+  // document is the long booklet again — scrollable, every sheet laid out.
+  await page.getByRole('button', { name: 'התחל', exact: true }).click();
+  await page.getByRole('button', { name: 'מצב עריכה', exact: true }).click();
+  await page.getByRole('button', { name: 'מה ניתן לעשות במצב עריכה?' }).click();
+  await expect(page.locator('main.gb-doc')).not.toHaveAttribute('data-gate', 'closed');
+  await expect(page.locator('article[data-slide-id="edit-mode-dependent"]').getByRole('heading', { name: 'מה ניתן לעשות במצב עריכה?' })).toBeInViewport();
+  const scrollable = await page.evaluate(() => (document.scrollingElement ?? document.documentElement).scrollHeight > window.innerHeight * 3);
+  expect(scrollable, 'once the guide is entered the document scrolls').toBe(true);
+
+  // Back at the cover the page is the same width as every other sheet.
+  const widths = await page.evaluate(() => {
+    const sheets = [...document.querySelectorAll<HTMLElement>('article[data-slide-id]')];
+    return { cover: sheets[0].getBoundingClientRect().width, next: sheets[1].getBoundingClientRect().width };
+  });
+  expect(Math.abs(widths.cover - widths.next), 'the cover is as wide as every other sheet').toBeLessThanOrEqual(1);
+});
+
+test('a deep link opens the guide at once, with no gate', async ({ page }) => {
+  await page.goto('./?slide=open-space-start');
+  await expect(page.locator('main.gb-doc')).not.toHaveAttribute('data-gate', 'closed');
+  await expect(page.getByRole('heading', { name: 'איך פותחים מרחב למידה במודל?' })).toBeInViewport();
 });
 
 test('short mobile screens never clip the cover start control', async ({ page }, testInfo) => {

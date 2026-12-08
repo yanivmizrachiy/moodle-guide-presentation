@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, Check, ChevronLeft, ChevronsDown, Copy, ExternalLink, Facebook, List, ToggleRight } from 'lucide-react';
+import { BookOpen, Check, ChevronLeft, Copy, ExternalLink, Facebook, List, ToggleRight } from 'lucide-react';
 import { EditModeDependentGroup } from '@/components/guide/EditModeDependentGroup';
 import { ChoiceOptions } from '@/components/guide/ChoiceOptions';
 import { EditModeToggle } from '@/components/guide/EditModeToggle';
@@ -48,9 +48,10 @@ async function copyText(text: string): Promise<boolean> {
 
 /**
  * The cover sheet — the guide's home page (REQ-CONTENT-012). It is as wide as
- * every other sheet, fills the first screen on its own with nothing of the next
- * sheet showing (REQ-PRESENTATION-001), and offers a single action, „התחל”,
- * which opens the table of contents (REQ-PRESENTATION-005).
+ * every other sheet and is one whole screen: its frame is closed on all four
+ * sides and in view, and until the reader moves into the guide nothing scrolls
+ * and nothing of the next sheet shows (REQ-PRESENTATION-001). It offers a single
+ * action, „התחל”, which opens the table of contents (REQ-PRESENTATION-005).
  */
 export function CoverSheet({
   slide,
@@ -99,8 +100,6 @@ export function CoverSheet({
           התחל
         </button>
       </div>
-
-      <ChevronsDown aria-hidden="true" className="gb-cover-cue" strokeWidth={2.2} />
     </div>
   );
 }

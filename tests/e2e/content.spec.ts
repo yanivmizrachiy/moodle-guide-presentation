@@ -118,6 +118,10 @@ test('the cover, the chapters and the special sheets keep their canonical conten
     GUIDE_ATTRIBUTION.follow.href
   );
 
+  // Behind the cover's gate only the cover is on the page; a deep link opens the
+  // guide at once, and from here every sheet is laid out.
+  await page.goto('./?slide=edit-mode');
+
   // Each chapter opens with its own title, in the deck's order.
   const chapters = GUIDE_SECTIONS.filter((section) =>
     PUBLISHED_GUIDE_SLIDES.some((slide) => slide.section === section.id && !slide.cover)
