@@ -5,8 +5,10 @@ import { PUBLISHED_GUIDE_SLIDES } from '../../src/data/guideDeck';
 // is a sheet of a single document that the reader scrolls naturally. This file
 // holds the presentation-viewport invariants of SSOT.md for that model:
 //
-// REQ-PRESENTATION-001  the cover, the first sheet, fills the first screen and
-//                       fits it whole — nothing of it below the fold.
+// REQ-PRESENTATION-001  the cover, the first sheet, is as wide as every other
+//                       sheet, fills the first screen and fits it whole, and
+//                       nothing of the next sheet shows before the reader moves
+//                       on (owner decision 08.12.2026).
 // REQ-PRESENTATION-002  a content sheet is an A4 page that grows with what it
 //                       teaches (owner decision 08.12.2026); the document
 //                       scrolls, a sheet never scrolls inside itself and is
@@ -34,6 +36,24 @@ const PHONE_WIDTHS = [320, 360, 375, 390, 412];
 const WIDE_WIDTHS = [768, 1024, 1280, 1440, 1920];
 
 const CONTENT_SHEETS = PUBLISHED_GUIDE_SLIDES.filter((item) => !item.cover);
+
+// A sheet casts its shadow about 10px above its own top edge, so the next sheet
+// is out of the first screen only when its top lies at least this far below it.
+const NEXT_SHEET_SHADOW_REACH = 12;
+
+/** The first screen's view of the cover and of the sheet that follows it. */
+async function coverAndNextSheet(page: Page) {
+  return page.locator('article[data-slide-id]').evaluateAll((sheets) => {
+    const [cover, next] = sheets.slice(0, 2).map((sheet) => sheet.getBoundingClientRect());
+    return {
+      viewportHeight: window.innerHeight,
+      coverWidth: cover.width,
+      coverBottom: cover.bottom,
+      nextWidth: next.width,
+      nextTop: next.top,
+    };
+  });
+}
 
 async function settleFonts(page: Page) {
   await page.evaluate(async () => {
@@ -97,6 +117,7 @@ test('the cover fills the first screen and fits it whole', async ({ page }, test
     await expect(cover.getByRole('heading', { level: 1 }), `${size}: title`).toBeInViewport({ ratio: 1 });
     await expect(cover.getByRole('button', { name: 'התחל', exact: true }), `${size}: התחל`).toBeInViewport({ ratio: 1 });
     await expect(cover.getByRole('link'), `${size}: follow link`).toBeInViewport({ ratio: 1 });
+    await expect(cover.locator('.gb-cover-cue'), `${size}: scroll cue`).toBeInViewport({ ratio: 1 });
 
     const metrics = await cover.evaluate((element) => {
       const article = element as HTMLElement;
@@ -117,7 +138,14 @@ test('the cover fills the first screen and fits it whole', async ({ page }, test
 
     expect(metrics.scrollY, `${size}: the guide must open at its cover`).toBe(0);
     expect(metrics.top, `${size}: cover starts above the screen`).toBeGreaterThanOrEqual(0);
-    expect(metrics.bottom, `${size}: part of the cover is below the first screen`).toBeLessThanOrEqual(metrics.viewportHeight + 1);
+    // The cover fills the first screen and runs one margin of paper below it —
+    // no further, so it never grows into a second screen of its own.
+    expect(metrics.bottom, `${size}: the cover must reach the bottom of the first screen`).toBeGreaterThanOrEqual(metrics.viewportHeight);
+    expect(metrics.bottom, `${size}: the cover runs far below the first screen`).toBeLessThanOrEqual(metrics.viewportHeight + 24);
+    // It is as wide as every other sheet, and nothing of the next one shows.
+    const sheets = await coverAndNextSheet(page);
+    expect(Math.abs(sheets.coverWidth - sheets.nextWidth), `${size}: the cover is not as wide as the other sheets`).toBeLessThanOrEqual(1);
+    expect(sheets.nextTop, `${size}: the next sheet shows on the first screen`).toBeGreaterThanOrEqual(sheets.viewportHeight + NEXT_SHEET_SHADOW_REACH);
     // The cover never scrolls inside itself and nothing in it is clipped away.
     expect(metrics.overflowY, `${size}: the cover must not be a scroll area`).toBe('visible');
     expect(metrics.scrollHeight, `${size}: cover content overflowed vertically`).toBeLessThanOrEqual(metrics.clientHeight + 1);
@@ -323,6 +351,31 @@ test('every control a thumb reaches is at least 44px on a phone', async ({ page 
     });
 
     expect(tooSmall, `${viewport.width}x${viewport.height}: controls below the 44px touch target`).toEqual([]);
+  }
+});
+
+test('on a phone the cover is edge to edge and the next sheet stays below the first screen', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'Phone invariant is exercised by the mobile project.');
+
+  for (const viewport of [
+    { width: 320, height: 640 },
+    { width: 360, height: 740 },
+    { width: 393, height: 851 },
+    { width: 412, height: 915 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('./');
+    await settleFonts(page);
+
+    const size = `${viewport.width}x${viewport.height}`;
+    const cover = page.locator('article[data-cover="true"]');
+    await expect(cover.getByRole('button', { name: 'התחל', exact: true }), `${size}: התחל`).toBeInViewport({ ratio: 1 });
+    await expect(cover.locator('.gb-cover-cue'), `${size}: scroll cue`).toBeInViewport({ ratio: 1 });
+
+    const sheets = await coverAndNextSheet(page);
+    expect(Math.abs(sheets.coverWidth - sheets.nextWidth), `${size}: the cover is not as wide as the other sheets`).toBeLessThanOrEqual(1);
+    expect(sheets.coverWidth, `${size}: the cover is not edge to edge`).toBeGreaterThanOrEqual(viewport.width - 1);
+    expect(sheets.nextTop, `${size}: the next sheet shows on the first screen`).toBeGreaterThanOrEqual(sheets.viewportHeight + NEXT_SHEET_SHADOW_REACH);
   }
 });
 

@@ -47,8 +47,9 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 /**
- * The cover sheet — the guide's home page (REQ-CONTENT-012). It fills the first
- * screen on its own (REQ-PRESENTATION-001) and offers a single action, „התחל”,
+ * The cover sheet — the guide's home page (REQ-CONTENT-012). It is as wide as
+ * every other sheet, fills the first screen on its own with nothing of the next
+ * sheet showing (REQ-PRESENTATION-001), and offers a single action, „התחל”,
  * which opens the table of contents (REQ-PRESENTATION-005).
  */
 export function CoverSheet({

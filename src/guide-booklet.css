@@ -72,8 +72,7 @@
   --gb-serif: 'Frank Ruhl Libre Variable', 'Frank Ruhl Libre', 'Times New Roman', serif;
   --gb-topbar-h: 56px;
   --gb-top: calc(var(--gb-topbar-h) + env(safe-area-inset-top, 0px));
-  --gb-sheet-max: 1040px;
-  /* a content sheet is an A4 page, as in the booklet: 210 mm at 96 dpi */
+  /* every sheet, the cover included, is one page wide: A4, 210 mm at 96 dpi */
   --gb-page-w: 794px;
   --gb-rail-w: 272px;
   --gb-dock-w: 224px;
@@ -446,7 +445,7 @@ body {
   --pt: clamp(28px, 4vw, 52px);
   --px: clamp(18px, 5vw, 64px);
   position: relative;
-  width: min(calc(100% - 32px), var(--gb-sheet-max));
+  width: min(calc(100% - 32px), var(--gb-page-w));
   padding: var(--pt) var(--px) clamp(28px, 4vw, 48px);
   background: var(--gb-paper);
   box-shadow: 0 0 0 1px #0000000d, 0 3px 10px #00000012;
@@ -482,11 +481,11 @@ body {
 /* From tablets up a content sheet is an A4 page, as in the booklet (owner
  * decision 08.12.2026): A4 wide, at least A4 tall, and longer when what it
  * teaches is longer — never clipped and never a scroll area of its own
- * (REQ-PRESENTATION-002). The cover keeps its own size (REQ-PRESENTATION-001). */
+ * (REQ-PRESENTATION-002). The cover is as wide as every other sheet and is
+ * sized by the first screen instead (REQ-PRESENTATION-001). */
 @media (min-width: 600px) {
   .gb-sheet:not(.gb-cover) {
     --px: clamp(18px, 4vw, 40px);
-    width: min(calc(100% - 32px), var(--gb-page-w));
     aspect-ratio: 210 / 297;
   }
 }
@@ -1206,11 +1205,24 @@ body {
 
 /* ---------- cover ---------- */
 .gb-sheet.gb-cover {
+  /* the cover starts one margin below the top bar, like every sheet (see .gb-doc) … */
+  --cover-gap: 16px;
+  /* … and runs one margin of paper below the fold, so that nothing of the next
+   * sheet — its seam or its shadow — shows before the reader scrolls or presses
+   * „התחל” (owner decision 08.12.2026). The content is laid out above that margin. */
+  --cover-tail: 16px;
   display: flex;
-  min-height: calc(100vh - var(--gb-top) - 16px);
-  min-height: calc(100svh - var(--gb-top) - 16px);
+  min-height: calc(100vh - var(--gb-top) - var(--cover-gap) + var(--cover-tail));
+  min-height: calc(100svh - var(--gb-top) - var(--cover-gap) + var(--cover-tail));
   flex-direction: column;
   padding: clamp(12px, 2.6svh, 28px) clamp(12px, 3.5vw, 44px) 0;
+}
+
+/* phones: the document gives the cover no margin above it, so none is subtracted */
+@media (max-width: 599px) {
+  .gb-sheet.gb-cover {
+    --cover-gap: 0px;
+  }
 }
 
 /* The booklet's cover frame: a fine navy line on three sides, open at the bottom. */
@@ -1221,7 +1233,7 @@ body {
   flex-direction: column;
   align-items: center;
   gap: clamp(10px, 2.6svh, 30px);
-  padding: clamp(12px, 2.6svh, 30px) clamp(10px, 3vw, 32px) clamp(6px, 1.4svh, 14px);
+  padding: clamp(12px, 2.6svh, 30px) clamp(10px, 3vw, 32px) calc(clamp(6px, 1.4svh, 14px) + var(--cover-tail));
   border: 1.5px solid var(--gb-navy);
   border-bottom: 0;
   text-align: center;
