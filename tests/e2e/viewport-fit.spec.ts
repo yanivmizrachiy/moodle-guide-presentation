@@ -523,4 +523,12 @@ test('district iframe keeps the cover centered and sends the selected sheet to i
   await frame.locator('.gb-result-title').filter({ hasText: 'איך נכנסים למצב עריכה?' }).first().click();
   await expect(frame.locator('article[data-slide-id="edit-mode"]')).toBeInViewport();
   await expect(page.locator('iframe')).toHaveAttribute('data-location', new URL('?slide=edit-mode', baseURL).href);
+
+  // History traversal changes the frame URL without a fresh search or scroll.
+  await frame.locator('body').evaluate(() => window.history.back());
+  await expect(page.locator('iframe')).toHaveAttribute('data-location', new URL('./', baseURL).href);
+  await expect(cover).toBeInViewport();
+  await frame.locator('body').evaluate(() => window.history.forward());
+  await expect(page.locator('iframe')).toHaveAttribute('data-location', new URL('?slide=edit-mode', baseURL).href);
+  await expect(frame.locator('article[data-slide-id="edit-mode"]')).toBeInViewport();
 });

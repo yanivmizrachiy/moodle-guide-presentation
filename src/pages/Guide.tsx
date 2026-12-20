@@ -409,6 +409,7 @@ export default function Guide() {
       setLightbox(null);
       const index = indexFromUrl();
       moveTo(index, 'restore');
+      notifyDistrictParentOfGuideLocation();
       announce(index);
     };
     const onFullscreenChange = () => setIsFullscreen(Boolean(fullscreenElement()));
