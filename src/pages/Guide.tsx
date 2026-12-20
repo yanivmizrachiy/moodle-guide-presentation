@@ -592,9 +592,14 @@ export default function Guide() {
 
   return (
     <LazyMotion features={domAnimation} strict>
-      <div dir="rtl" data-guide-shell="premium-presentation" className="gb-app">
+      <div dir="rtl" data-guide-shell="premium-presentation" className="gb-app" data-district-embed={embeddedMode ? 'true' : undefined}>
         <div ref={backgroundRef} className="gb-background">
-          <header ref={topbarRef} className="gb-topbar" data-chapter={slide.section}>
+          <header
+            ref={topbarRef}
+            className="gb-topbar"
+            data-chapter={slide.section}
+            data-embedded-cover={embeddedMode && isCover ? 'true' : undefined}
+          >
             <div className="gb-topbar-group">
               {/* The cover IS the guide's home page (REQ-CONTENT-012), so while it
                   is the page being read it carries no navigation: a house pointing
