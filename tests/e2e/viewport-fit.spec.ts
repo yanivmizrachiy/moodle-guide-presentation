@@ -487,3 +487,40 @@ test('on a wide screen every content sheet is an A4 page with the actions at its
   await dock.getByRole('button', { name: 'לשקף הבא', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`slide=${PUBLISHED_GUIDE_SLIDES[index + 1].id}(&|$)`));
 });
+
+test('district iframe keeps the cover centered and sends the selected sheet to its parent', async ({ page, baseURL }) => {
+  // Use the real production bundle at the widths allocated by the district reader.
+  const parent = new URL('district-reader-test', baseURL).href;
+  await page.route(parent, route => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}</style>
+      <iframe title="Moodle" style="border:0;width:min(100%,960px);height:100dvh;display:block;margin:auto"></iframe>
+      <script>
+        const frame = document.querySelector('iframe');
+        addEventListener('message', event => {
+          if (event.origin === location.origin && event.source === frame.contentWindow &&
+              event.data?.type === 'moodle-guide:location') frame.dataset.location = event.data.href;
+        });
+        frame.src = './?embed=1';
+      </script>`,
+  }));
+  await page.goto(parent);
+  const frame = page.frameLocator('iframe');
+  const cover = frame.locator('.gb-cover');
+  await expect(cover.getByRole('button', { name: 'התחל', exact: true })).toBeVisible();
+  const offset = await cover.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return Math.abs(rect.left + rect.width / 2 - window.innerWidth / 2);
+  });
+  expect(offset).toBeLessThanOrEqual(1);
+  await expect(frame.locator('.gb-topbar')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(frame.locator('.gb-topbar-progress')).toBeHidden();
+  await expect(frame.locator('.gb-rail')).toBeHidden();
+  await expect(frame.locator('.gb-dock')).toBeHidden();
+  await expect(frame.getByRole('button', { name: 'מעבר למסך מלא' })).toHaveCount(0);
+  await frame.getByRole('button', { name: 'חיפוש במצגת', exact: true }).click();
+  await frame.getByRole('textbox', { name: 'חיפוש שאלה, פעולה או כפתור' }).fill('איך נכנסים למצב עריכה');
+  await frame.locator('.gb-result-title').filter({ hasText: 'איך נכנסים למצב עריכה?' }).first().click();
+  await expect(frame.locator('article[data-slide-id="edit-mode"]')).toBeInViewport();
+  await expect(page.locator('iframe')).toHaveAttribute('data-location', new URL('?slide=edit-mode', baseURL).href);
+});
