@@ -155,6 +155,29 @@ body {
   backdrop-filter: blur(14px) saturate(140%);
 }
 
+/* Balance desktop scrollbars without taking space from narrow phones. */
+:root:has(.gb-app[data-district-embed='true']) {
+  scrollbar-gutter: stable both-edges;
+}
+
+@media (max-width: 599px) {
+  :root:has(.gb-app[data-district-embed='true']) {
+    scrollbar-gutter: auto;
+  }
+}
+
+/* Keep the search action and measured jump offset, without a banner on the district cover. */
+.gb-topbar[data-embedded-cover='true'] {
+  background: transparent;
+  border: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.gb-topbar[data-embedded-cover='true'] .gb-topbar-progress {
+  display: none;
+}
+
 .gb-topbar-group {
   display: flex;
   flex: none;
